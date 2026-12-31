@@ -17,8 +17,11 @@
   const ls = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   /* ختمة سابقة: إقرار المستخدم بأنه ختم القرآن قبل استخدام التطبيق، بتاريخ حقيقي */
   const PREV_KEY = 'ij_prev_khatma';
-  function prevKhatma() { const v = ls(PREV_KEY, null); return (v && v.date) ? v : null; }
+  const OWNER_UID = '9CDHykxJ90WKzvdj79stjSrco4n1';   // مسار الختمة السابقة مقفول على صاحب الحساب ده بس
+  function isOwner() { const F = window.QuranFirebase; return !!(F && F.user && F.user.uid === OWNER_UID); }
+  function prevKhatma() { if (!isOwner()) return null; const v = ls(PREV_KEY, null); return (v && v.date) ? v : null; }
   function setPrevKhatma(date) {
+    if (!isOwner()) return null;
     const v = date ? { date: String(date).slice(0, 10), at: new Date().toISOString() } : null;
     try { if (v) localStorage.setItem(PREV_KEY, JSON.stringify(v)); else localStorage.removeItem(PREV_KEY); } catch (e) {}
     const F = window.QuranFirebase;
@@ -130,20 +133,20 @@
         <div class="prog" id="progTxt">${progLine(c, t.mode === 'recited' ? 'تسميع' : 'قراءة')}</div>`;
       $('selScope').onchange = e => { state.juz = Number(e.target.value); renderScope(); };
     } else {
-      const fc = fullCoverage('recited'), pv = prevKhatma();
-      box.innerHTML = `<h2>شرط الإجازة</h2>
+      const fc = fullCoverage('recited'), pv = prevKhatma(), own = isOwner();
+      box.innerHTML = `<h2>شرط الإجازة</h2>` + (own ? `
         <div class="prog">
           ${pv ? '✅' : '⏳'} ختمة سابقة: ${pv ? `<b>${fmtShort(pv.date)}</b>` : '<small>غير مسجّلة</small>'}<br>
-          <small>لو أنت ختمت القرآن قبل استخدام التطبيق، سجّل تاريخ ختمك الحقيقي — إقرارك ده بديل عن شرط الـ٣٠ جلسة.</small>
+          <small>سجّل تاريخ ختمك، وهيكون أساس إصدار الإجازة.</small>
         </div>
         <div class="row" style="display:flex;gap:8px;align-items:center;margin:8px 0">
           <input id="prevDate" type="date" value="${pv ? pv.date : ''}" style="flex:1;margin:0">
           <button class="b2" id="prevSave" style="width:auto;padding:10px 16px">${pv ? 'تعديل' : 'تسجيل'}</button>
-        </div>
+        </div>` : '') + `
         <div class="prog">
           ${SESS.days >= 30 ? '✅' : '⏳'} الجلسات المسجّلة: <b>${ar(SESS.days)}</b> من <b>٣٠</b> جلسة<br>
           ${fc.pct >= 1 ? '✅' : '⏳'} تغطية التسميع: <b>${ar(Math.round(fc.pct * 100))}٪</b> من آيات المصحف<br>
-          <small>${pv ? 'الإجازة هتصدر على أساس إقرارك بالختمة السابقة.' : 'الإجازة بتتطلب ٣٠ جلسة مسجّلة وتغطية تسميع كاملة، أو تسجيل ختمة سابقة بتاريخها.'}</small>
+          <small>${pv ? 'الإجازة هتصدر على أساس ختمتك السابقة.' : 'الإجازة بتتطلب ٣٠ جلسة مسجّلة وتغطية تسميع كاملة.'}</small>
         </div>`;
       const pb = $('prevSave'), pd = $('prevDate');
       if (pb && pd) pb.onclick = () => {
@@ -183,8 +186,8 @@
       sessions = SESS.days;
       const pv = prevKhatma(), fc = fullCoverage('recited');
       if (!pv) {
-        if (sessions < 30) { msg(`الإجازة بتتطلب ٣٠ جلسة مسجّلة، وعندك ${ar(sessions)}. أو سجّل ختمتك السابقة بتاريخها.`); return; }
-        if (fc.pct < 1) { msg(`لازم تغطية تسميع كاملة للقرآن (${ar(fc.done)} من ${ar(fc.total)} آية). أو سجّل ختمتك السابقة بتاريخها.`); return; }
+        if (sessions < 30) { msg(`الإجازة بتتطلب ٣٠ جلسة مسجّلة، وعندك ${ar(sessions)}. `); return; }
+        if (fc.pct < 1) { msg(`لازم تغطية تسميع كاملة للقرآن (${ar(fc.done)} من ${ar(fc.total)} آية).`); return; }
       }
       scope = 'القرآن الكريم كاملًا';
     }
@@ -233,7 +236,7 @@
         ? 'تغطية كاملة لصفحات المصحف الست مئة وأربع وأجزائه الثلاثين'
         : `تغطية بلغت ${ar(Math.round(fc.pct * 100))}٪ من آيات المصحف`;
       const body = pv
-        ? `قد أقرّ بأنه أتمّ ختم القرآن الكريم كاملًا، من أول سورة الفاتحة إلى آخر سورة الناس، برواية حفص عن عاصم، على ما يوافق مصحف المدينة النبوية، وأن ختمه كان بتاريخ ${fmtShort(pv.date)}. وصدرت هذه الإجازة بناءً على إقراره المذكور ومسؤوليته عنه، لا على قياسٍ آليٍّ من التطبيق. وأوصي حاملها بتقوى الله تعالى، وإخلاص النية له، ولزوم التلاوة والمراجعة، فإن خير الناس من تعلّم القرآن وعلّمه. والله الموفق والهادي إلى سواء السبيل، وصلى الله على سيدنا محمد وعلى آله وصحبه وسلم.`
+        ? `قد أتمّ ختم القرآن الكريم كاملًا، من أول سورة الفاتحة إلى آخر سورة الناس، برواية حفص عن عاصم، على ما يوافق مصحف المدينة النبوية، وختمه كان بتاريخ ${fmtShort(pv.date)}. نسأل الله أن يتقبّل منه، وأن يجعله من أهل القرآن الذين هم أهل الله وخاصته، وأوصي حاملها بتقوى الله تعالى، وإخلاص النية له، ولزوم التلاوة والمراجعة، فإن خير الناس من تعلّم القرآن وعلّمه. والله الموفق والهادي إلى سواء السبيل، وصلى الله على سيدنا محمد وعلى آله وصحبه وسلم.`
         : `قد أتمّ ${ar(sessions)} جلسة من تلاوة القرآن الكريم، من أول سورة الفاتحة إلى آخر سورة الناس، برواية حفص عن عاصم، على ما يوافق مصحف المدينة النبوية، في مدة ${ar(days)} يومًا، من ${start} إلى ${end}، على ما هو مسجّل في التطبيق ومحفوظ في سجلّه. وقد جرى على ذلك تدقيقٌ آليٌّ في التطبيق: ${cover}، ومقادير تلاوة متناسبة مع ما شُكّل من صفحات وأوقات، فسلم السجلّ من الخلل. وصدرت هذه الإجازة موثّقةً برمزها المطبوع فيها، وأوصي حاملها بتقوى الله تعالى، وإخلاص النية له، ولزوم التلاوة والمراجعة، فإن خير الناس من تعلّم القرآن وعلّمه. والله الموفق والهادي إلى سواء السبيل، وصلى الله على سيدنا محمد وعلى آله وصحبه وسلم.`;
       await WMCert.drawIjazah({
         canvas: c, name, body, code, qrText,
