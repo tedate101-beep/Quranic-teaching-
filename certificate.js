@@ -169,7 +169,7 @@
     ctx.fillText('رقم الشهادة: ' + (opts.serial || ''), W - 190, 1138);
     if (window.WMCertRegistry && opts.serial) {
       ctx.textAlign = 'left';
-      window.WMCertRegistry.drawBarcode(ctx, W - 520, 1150, 330, 44, opts.serial);
+      window.WMCertRegistry.drawBarcode(ctx, W - 560, 1144, 400, 52, opts.serial);
     }
 
     ctx.textAlign = 'left'; ctx.fillStyle = '#3b3b3b'; ctx.font = '400 32px "Cairo",sans-serif';
@@ -413,7 +413,7 @@
     ctx.fillText('كود: ' + (opts.code || ''), W - 190, 1100);
     if (window.WMCertRegistry && opts.code) {
       ctx.textAlign = 'left';
-      window.WMCertRegistry.drawBarcode(ctx, W - 520, 1114, 330, 46, opts.code);
+      window.WMCertRegistry.drawBarcode(ctx, W - 560, 1110, 400, 54, opts.code);
     }
 
     ctx.textAlign = 'center'; ctx.fillStyle = '#8a8f98'; ctx.font = '400 21px "Cairo",sans-serif';

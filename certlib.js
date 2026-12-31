@@ -65,29 +65,35 @@
   }
 
   /* ---------- باركود Code 128 (JsBarcode محلي في الريبو) ---------- */
-  function barcodeCanvas(text, barWidth) {
+  function barcodeCanvas(text, barWidth, barHeight) {
     if (typeof window.JsBarcode !== 'function') return null;
     const c = document.createElement('canvas');
     try {
       window.JsBarcode(c, String(text || ''), {
-        format: 'CODE128', width: barWidth || 3, height: 140,
+        format: 'CODE128', width: barWidth || 2, height: barHeight || 120,
         displayValue: false, margin: 0, background: '#ffffff', lineColor: '#0f281e'
       });
       return c;
     } catch (e) { return null; }
   }
 
-  /* يرسم الباركود داخل مربع (x,y,w,h) مع خلفية بيضاء */
+  /* يرسم الباركود داخل مربع (x,y,w,h) بعرض وحدات صحيح (بدون تصغير يفسد القراءة) */
   function drawBarcode(ctx, x, y, w, h, text) {
-    const c = barcodeCanvas(text);
+    let c = null, bw = 1;
+    for (const tryW of [5, 4, 3, 2, 1]) {
+      const t = barcodeCanvas(text, tryW, h * 3);
+      if (t && t.width && t.width <= w) { c = t; bw = tryW; break; }
+      if (t && t.width) c = t;
+    }
     if (!c || !c.width) return false;
-    const s = Math.min(w / c.width, h / c.height);
-    const dw = c.width * s, dh = c.height * s;
     ctx.save();
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, w, h);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(c, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    const dw = Math.min(c.width, w);
+    const dx = x + Math.round((w - dw) / 2);
+    const dy = y + Math.round((h - Math.min(c.height, h)) / 2);
+    ctx.drawImage(c, dx, dy, dw, Math.min(c.height, h));
     ctx.restore();
     return true;
   }
