@@ -186,7 +186,7 @@
     const c = $('certCanvas');
     lastCanvas = c;
     const qrText = R().verifyUrl(code);
-    if (t.kind === 'ijazah') {
+    if (t.kind === 'full') {
       const fc = fullCoverage('recited');
       const list = (SESS.list || []);
       const start = list.length ? fmtShort(list[0]) : fmtShort(new Date().toISOString().slice(0, 10));
