@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>التحقق من الشهادات | المصحف المعلّم</title><meta name="theme-color" content="#0f281e">
+<script src="theme.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#0f281e;--a:#2d6a4f;--gold:#d4af37;--bg:#f1ecdc}
+*{box-sizing:border-box}body{margin:0;font-family:Cairo,sans-serif;background:var(--bg);color:#1d1d1b;padding-bottom:40px}
+header{background:var(--g);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 20px;text-align:center;border-bottom:3px solid var(--gold);position:relative}
+header a{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));color:#f6e7b0;text-decoration:none;font-size:13px}
+header h1{margin:6px 0 2px;font:700 26px 'Reem Kufi',serif;color:var(--gold)}header p{margin:0;font-size:13px;opacity:.85}
+.wrap{max-width:600px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px #0001}
+h2{font-size:16px;margin:0 0 10px;color:var(--g)}
+input{width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;font:700 16px Cairo;margin-bottom:8px;text-align:center;letter-spacing:2px}
+button{font-family:inherit;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;font-weight:800;font-size:14px}
+.b1{background:var(--gold);color:#111}.b2{background:var(--a);color:#fff}.b3{background:#eee}
+.msg{text-align:center;color:#777;padding:16px;line-height:1.9;font-size:14px}
+.res{border-radius:16px;padding:0;overflow:hidden;border:2px solid var(--gold)}
+.res .top{background:var(--g);color:#f6e7b0;padding:14px;text-align:center;font:700 18px 'Reem Kufi',serif}
+.res .body{padding:14px}
+.ok{background:#e7f6ec;color:#0f6b3a;border:1px solid #9fd8b4;border-radius:12px;padding:10px;text-align:center;font-weight:800;margin-bottom:12px}
+.bad{background:#fdecea;color:#a02020;border:1px solid #f3b5b0;border-radius:12px;padding:10px;text-align:center;font-weight:800}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px dashed #e6e0cf;font-size:14px}
+.row:last-child{border:0}.row b{color:var(--g)}
+.small{font-size:12px;color:#8a8f98;text-align:center;line-height:1.8;margin-top:8px}
+#scanBox{display:none;margin-top:10px;text-align:center}
+#scanVid{width:100%;border-radius:12px;background:#000}
+</style></head><body>
+<header><a href="index.html">← المصحف</a><h1>🔎 التحقق من الشهادات</h1><p>اكتب رقم الشهادة أو امسح رمز QR للتأكد من صحتها</p></header>
+<div class="wrap">
+  <div class="card">
+    <h2>رقم الشهادة</h2>
+    <input id="code" placeholder="WM-2026-XXXXX" autocomplete="off" spellcheck="false">
+    <div style="display:flex;gap:8px">
+      <button class="b1" style="flex:1" id="go">تحقّق</button>
+      <button class="b2" id="scanBtn">📷 مسح QR</button>
+    </div>
+    <div id="scanBox"><video id="scanVid" playsinline muted></video><div class="small" id="scanMsg">وجّه الكاميرا نحو رمز QR في الشهادة</div></div>
+    <div class="small">التحقق يعمل بدون تسجيل دخول. الشهادات الصادرة من التطبيق فقط هي التي تظهر هنا.</div>
+  </div>
+  <div id="out"></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const firebaseConfig={apiKey:"AIzaSyDs2ftWbd72s_rvCq_LCOvO9sgk94NVsoc",authDomain:"eng-wael.firebaseapp.com",projectId:"eng-wael",storageBucket:"eng-wael.firebasestorage.app",messagingSenderId:"176615840930",appId:"1:176615840930:web:38265690bda1981b254bfb"};
+  let db=null;
+  try{ if(!firebase.apps.length) firebase.initializeApp(firebaseConfig); db=firebase.firestore(); }catch(e){ console.warn(e); }
+
+  function norm(s){
+    let t=String(s==null?'':s).trim();
+    t=t.replace(/[\u0660-\u0669]/g,d=>String(d.charCodeAt(0)-0x0660)).replace(/[\u06F0-\u06F9]/g,d=>String(d.charCodeAt(0)-0x06F0));
+    if(/^https?:\/\//i.test(t)){const m=t.match(/[?&]c=([^&#]+)/); if(m)t=decodeURIComponent(m[1]);}
+    return t.replace(/\s+/g,'').toUpperCase();
+  }
+
+  function fmtDate(d){
+    try{ return new Date(d).toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'}); }catch(e){ return d||''; }
+  }
+
+  async function check(code){
+    code=norm(code);
+    if(!code){ $('out').innerHTML='<div class="card"><div class="msg">اكتب رقم الشهادة أولًا.</div></div>'; return; }
+    $('out').innerHTML='<div class="card"><div class="msg">جاري التحقق...</div></div>';
+    if(!db){ $('out').innerHTML='<div class="card"><div class="bad">تعذّر الاتصال بالخدمة. تأكد من الإنترنت.</div></div>'; return; }
+    try{
+      const snap=await db.collection('certificates').doc(code).get();
+      if(!snap.exists){
+        $('out').innerHTML='<div class="card"><div class="bad">لا توجد شهادة بهذا الرقم. تأكد من كتابة الرقم كما هو مطبوع في الشهادة.</div></div>';
+        return;
+      }
+      const d=snap.data()||{};
+      if(String(d.status||'valid')!=='valid'){
+        $('out').innerHTML='<div class="card"><div class="bad">هذه الشهادة غير سارية (الحالة: '+esc(d.status)+').</div></div>';
+        return;
+      }
+      const date=d.issuedDate?fmtDate(d.issuedDate):'';
+      $('out').innerHTML=`<div class="res"><div class="top">شهادة صحيحة ومُسجّلة ✅</div><div class="body">
+        <div class="ok">تم التحقق من هذه الشهادة في سجل المنصة</div>
+        <div class="row"><span>النوع</span><b>${esc(d.typeLabel||d.type||'')}</b></div>
+        <div class="row"><span>الاسم</span><b>${esc(d.name||'')}</b></div>
+        ${d.scope?`<div class="row"><span>المقرر</span><b>${esc(d.scope)}</b></div>`:''}
+        ${Number(d.sessions)>0?`<div class="row"><span>عدد الجلسات</span><b>${Number(d.sessions).toLocaleString('ar-EG')}</b></div>`:''}
+        <div class="row"><span>تاريخ الإصدار</span><b>${esc(date)}</b></div>
+        <div class="row"><span>رقم الشهادة</span><b>${esc(d.code||code)}</b></div>
+        <div class="small">هذه الصفحة تعرض بيانات الشهادة كما سُجّلت في التطبيق. لا تعرض بيانات الحساب.</div>
+      </div></div>`;
+    }catch(e){
+      $('out').innerHTML='<div class="card"><div class="bad">تعذّر التحقق الآن. حاول مرة أخرى.</div><div class="small">'+esc(e&&e.message?e.message:'')+'</div></div>';
+    }
+  }
+
+  $('go').onclick=()=>check($('code').value);
+  $('code').addEventListener('keydown',e=>{if(e.key==='Enter')check($('code').value)});
+
+  /* مسح QR بالكاميرا داخل الصفحة (متصفحات تدعم BarcodeDetector) */
+  let stream=null,scanTimer=null;
+  async function startScan(){
+    const box=$('scanBox'), vid=$('scanVid'), msg=$('scanMsg');
+    if(!('BarcodeDetector' in window)){
+      msg.textContent='متصفحك لا يدعم المسح داخل الصفحة. افتح كاميرا الهاتف ووجّهها نحو رمز QR، سيفتح صفحة التحقق تلقائيًا.';
+      box.style.display='block'; return;
+    }
+    try{
+      const det=new window.BarcodeDetector({formats:['qr_code']});
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      vid.srcObject=stream; await vid.play();
+      box.style.display='block'; msg.textContent='وجّه الكاميرا نحو رمز QR في الشهادة';
+      scanTimer=setInterval(async()=>{
+        try{
+          const codes=await det.detect(vid);
+          if(codes&&codes.length){ const v=codes[0].rawValue||''; stopScan(); $('code').value=norm(v); check(v); }
+        }catch(e){}
+      },600);
+    }catch(e){
+      msg.textContent='تعذّر فتح الكاميرا. اكتب الرقم يدويًا أو استخدم كاميرا الهاتف لمسح رمز QR.';
+      box.style.display='block';
+    }
+  }
+  function stopScan(){ if(scanTimer){clearInterval(scanTimer);scanTimer=null;} if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;} $('scanBox').style.display='none'; }
+  $('scanBtn').onclick=()=>{ if(scanTimer)stopScan(); else startScan(); };
+
+  const pre=new URLSearchParams(location.search).get('c');
+  if(pre){ $('code').value=norm(pre); check(pre); }
+})();
+</script>
+</body></html>

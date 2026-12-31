@@ -115,6 +115,29 @@
     ctx.fillStyle = tg; fit(ctx, opts.title, 1200, 110, '700 {s}px "Reem Kufi","Amiri",serif');
     ctx.fillText(opts.title, W / 2, 360);
 
+    // شارة نوع الشهادة (تسميع / قراءة) تحت العنوان
+    if (opts.badge) {
+      ctx.save();
+      ctx.font = '700 34px "Cairo",sans-serif';
+      const tw = ctx.measureText(opts.badge).width + 64;
+      const bh = 50, by = 372, bx = W / 2 - tw / 2, r = 25;
+      ctx.fillStyle = GREEN2;
+      ctx.beginPath();
+      ctx.moveTo(bx + r, by); ctx.lineTo(bx + tw - r, by);
+      ctx.quadraticCurveTo(bx + tw, by, bx + tw, by + r);
+      ctx.lineTo(bx + tw, by + bh - r);
+      ctx.quadraticCurveTo(bx + tw, by + bh, bx + tw - r, by + bh);
+      ctx.lineTo(bx + r, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
+      ctx.lineTo(bx, by + r);
+      ctx.quadraticCurveTo(bx, by, bx + r, by);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f6e7b0';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(opts.badge, W / 2, by + bh / 2 + 2);
+      ctx.restore();
+    }
+
     ctx.fillStyle = '#3b3b3b'; ctx.font = '400 40px "Cairo",sans-serif';
     ctx.fillText('تشهد منصة «المصحف المعلّم» بأن الطالب / الطالبة', W / 2, 460);
 
@@ -301,5 +324,94 @@
     return 'overlay';
   }
 
-  window.WMCert = { draw, save, serial };
+
+  function wrapLines(ctx, text, maxW) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const lines = []; let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = t;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  /** إجازة القرآن — تصميم الإجازة الرسمي (نفس الخلفية والإطار) مع QR وكود */
+  async function drawIjazah(opts) {
+    await loadFonts();
+    const c = opts.canvas; c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#fffdf7'); bg.addColorStop(1, '#f3ead3');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    pattern(ctx);
+
+    ctx.strokeStyle = GREEN; ctx.lineWidth = 14; ctx.strokeRect(34, 34, W - 68, H - 68);
+    const gb = ctx.createLinearGradient(0, 0, W, H);
+    gb.addColorStop(0, GOLD2); gb.addColorStop(.5, GOLD); gb.addColorStop(1, GOLD2);
+    ctx.strokeStyle = gb; ctx.lineWidth = 5; ctx.strokeRect(58, 58, W - 116, H - 116);
+    ctx.lineWidth = 2; ctx.strokeRect(74, 74, W - 148, H - 148);
+    corner(ctx, 74, 74, 1, 1); corner(ctx, W - 74, 74, -1, 1);
+    corner(ctx, 74, H - 74, 1, -1); corner(ctx, W - 74, H - 74, -1, -1);
+
+    ctx.fillStyle = GREEN2; ctx.font = '700 58px "Amiri",serif';
+    ctx.fillText('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', W / 2, 178);
+    divider(ctx, 214);
+
+    ctx.fillStyle = '#3b3b3b'; ctx.font = '400 33px "Cairo",sans-serif';
+    ctx.fillText('الحمد لله رب العالمين، والصلاة والسلام على سيدنا محمد وعلى آله وصحبه أجمعين', W / 2, 282);
+    ctx.fillStyle = GREEN; ctx.font = '700 36px "Cairo",sans-serif';
+    ctx.fillText('أما بعد', W / 2, 336);
+
+    ctx.fillStyle = '#2d3748'; ctx.font = '400 30px "Cairo",sans-serif';
+    wrapLines(ctx, 'فإن منصة «المصحف المعلّم» — وقد وقفت على ما سجّله الطالب في سجلّها من تلاوة القرآن الكريم — تشهد بأن', 1400)
+      .forEach((ln, i) => ctx.fillText(ln, W / 2, 398 + i * 44));
+
+    ctx.fillStyle = GOLD;
+    fit(ctx, opts.name, 1180, 92, '700 {s}px "Amiri",serif');
+    ctx.fillText(opts.name, W / 2, 508);
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(490, 536); ctx.lineTo(1310, 536); ctx.stroke();
+
+    let size = 29, lh = 42, lines = [];
+    const bodyText = opts.body || '';
+    for (const s2 of [29, 27, 25, 23]) {
+      ctx.font = '400 ' + s2 + 'px "Cairo",sans-serif';
+      lines = wrapLines(ctx, bodyText, 1430);
+      size = s2; lh = Math.round(s2 * 1.5);
+      if (398 + 44 * 2 + lines.length * lh < 930) break;
+    }
+    ctx.fillStyle = '#2d3748'; ctx.font = '400 ' + size + 'px "Cairo",sans-serif';
+    let y = 600;
+    lines.forEach(ln => { ctx.fillText(ln, W / 2, y); y += lh; });
+
+    const dy = Math.max(y + 46, 986);
+    ctx.fillStyle = GREEN; ctx.font = '700 30px "Cairo",sans-serif';
+    ctx.fillText(opts.hijri || '', W / 2, dy);
+    ctx.fillStyle = '#3b3b3b'; ctx.font = '400 28px "Cairo",sans-serif';
+    ctx.fillText(opts.greg || '', W / 2, dy + 38);
+
+    seal(ctx, 248, 972);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#5a6272'; ctx.font = '400 22px "Cairo",sans-serif';
+    ctx.fillText('ختم منصة «المصحف المعلّم»', 248, 1122);
+
+    if (window.WMCertRegistry && opts.qrText) {
+      const ok = window.WMCertRegistry.drawQR(ctx, W - 352, 838, 204, opts.qrText, 2);
+      if (ok) {
+        ctx.fillStyle = '#3b3b3b'; ctx.font = '400 24px "Cairo",sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('امسح للتحقق', W - 250, 820);
+      }
+    }
+    ctx.textAlign = 'right'; ctx.fillStyle = GREEN; ctx.font = '700 30px "Cairo",sans-serif';
+    ctx.fillText('كود: ' + (opts.code || ''), W - 190, 1108);
+
+    ctx.textAlign = 'center'; ctx.fillStyle = '#8a8f98'; ctx.font = '400 21px "Cairo",sans-serif';
+    ctx.fillText('إجازة إلكترونية تصدرها المنصة من سجل التطبيق، ولا تغني عن إجازة الشيخ المقرئ.', W / 2, 1180);
+    return c;
+  }
+
+  window.WMCert = { draw, drawIjazah, save, serial, wrapLines };
 })();

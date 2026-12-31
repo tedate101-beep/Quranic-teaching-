@@ -22,6 +22,15 @@ button{font-family:inherit;border:0;border-radius:10px;padding:9px 14px;cursor:p
 .row{display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #eee;font-size:14px}.row:last-child{border:0}
 .rk{min-width:32px;text-align:center;font-weight:800;font-size:17px}.nm{flex:1;line-height:1.5}.nm small{display:block;color:#777;font-size:11px}
 .sc{font-weight:800;color:var(--a)}.msg{text-align:center;color:#777;padding:18px;line-height:1.9}
+.pl{border:1px solid #efe6c8;background:#faf7ea;border-radius:12px;padding:10px;margin-bottom:8px}
+.pl h3{margin:0 0 6px;font-size:14px;color:var(--g)}
+.pl .txt{font-size:13px;line-height:1.9;color:#3b3b3b}
+.pl .txt b{color:var(--a)}
+.pl .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pl .done{background:#067647;color:#fff}.pl .todo{background:#eee;color:#333}
+.pl small{color:#777}
+.planForm input{margin-bottom:6px}
+#planProgress .row{border-bottom:1px dashed #e6e0cf}
 </style></head><body>
 <header><a href="index.html">← المصحف</a><h1>👥 الحلقات</h1><p>معلّم وطلاب في حلقة واحدة يتابعون تقدّم بعضهم</p></header>
 <div class="wrap">
@@ -352,13 +361,146 @@ async function openHq(code){
         <div class="sc">${ar(r.points||0)}</div>${owner&&r.uid!==f.user.uid?`<button class="b4" onclick="kick('${esc(code)}','${esc(r.uid)}')">✕</button>`:''}</div>`).join('')}
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="b1" onclick="shareCode('${esc(code)}','${esc(h.name)}')">📤 مشاركة الكود</button>
-        ${owner?`<button class="b4" onclick="delHq('${esc(code)}')">حذف الحلقة</button>`:`<button class="b3" onclick="leaveHq('${esc(code)}')">مغادرة الحلقة</button>`}</div></div>`;
+        ${owner?`<button class="b4" onclick="delHq('${esc(code)}')">حذف الحلقة</button>`:`<button class="b3" onclick="leaveHq('${esc(code)}')">مغادرة الحلقة</button>`}</div></div>
+      <div id="planCard"></div>`;
     $('detail').scrollIntoView({behavior:'smooth'});
+    renderPlan(code, owner);
   }catch(e){alert('تعذّر فتح الحلقة')}
 }
 async function shareCode(code,name){
   const t=`انضم لحلقة «${name}» في تطبيق المصحف المعلّم بالكود: ${code}`;
   try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);alert('تم نسخ الدعوة')}}catch(e){}
 }
+
+/* ================= خطة المقرر (تسميع/تحفظ لكل جلسة) ================= */
+const todayKey=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const fmtDay=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){return d}};
+let curHq=null, curOwner=false, editDate=null;
+
+async function renderPlan(code, owner){
+  curHq=code; curOwner=owner;
+  const box=document.getElementById('planCard'); if(!box) return;
+  let plans=[];
+  try{
+    const f=await F();
+    const snap=await f.db.collection('halaqat').doc(code).collection('plans').orderBy('date','desc').limit(12).get();
+    plans=snap.docs.map(d=>d.data());
+  }catch(e){}
+  let doneMap={};
+  if(plans.length){
+    try{
+      const f=await F();
+      if(owner){
+        const arrs=await Promise.all(plans.map(p=>f.db.collection('halaqat').doc(code).collection('plans').doc(p.date).collection('done').get().catch(()=>({docs:[]}))));
+        arrs.forEach((sn,i)=>{const o={};sn.docs.forEach(d=>{o[d.id]=d.data()});doneMap[plans[i].date]=o});
+      }else{
+        const arrs=await Promise.all(plans.map(p=>f.db.collection('halaqat').doc(code).collection('plans').doc(p.date).collection('done').doc(f.user.uid).get().catch(()=>null)));
+        arrs.forEach((sn,i)=>{const o={};if(sn&&sn.exists)o[f.user.uid]=sn.data();doneMap[plans[i].date]=o});
+      }
+    }catch(e){}
+  }
+  const form = owner ? `<div class="planForm">
+      <input id="plDate" type="date" value="${todayKey()}">
+      <input id="plReview" maxlength="120" placeholder="المقرر تسميعًا (مراجعة) — مثال: البقرة ١-٢٠">
+      <input id="plMem" maxlength="120" placeholder="المقرر حفظًا (جديد) — مثال: البقرة ٢١-٢٥">
+      <button class="b1" onclick="savePlan('${esc(code)}')">حفظ خطة الجلسة</button>
+      <div class="msg" id="plMsg" style="font-size:12px;padding:4px"></div>
+    </div>` : '';
+  const list = plans.length ? plans.map(p=>planRow(p,owner,code,doneMap[p.date]||{})).join('') :
+    '<div class="msg">لا توجد خطة مكتوبة بعد.'+(owner?' اكتب خطة أول جلسة من فوق.':'')+'</div>';
+  box.innerHTML=`<div class="card"><h2>📖 خطة المقرر</h2>
+    ${owner?'<div style="font-size:12px;color:#777;margin-bottom:8px">اكتب لكل جلسة بتاريخها المقرر تسميعًا (مراجعة) والمقرر حفظًا (جديد). الطالب يعلّم اللي أنجزه، وأنت تشوف مين أنجز.</div>':''}
+    ${form}<div id="planList">${list}</div><div id="planProgress"></div></div>`;
+  if(owner){ const d=document.getElementById('plDate'); if(d) d.value=editDate||todayKey(); }
+}
+
+function planRow(p,owner,code,done){
+  const mine=done[Object.keys(done)[0]]||{};
+  const who=Object.keys(done).length;
+  const rDone=Object.values(done).filter(x=>x.review).length;
+  const mDone=Object.values(done).filter(x=>x.memorize).length;
+  const acts = owner
+    ? `<button class="b2" onclick="planProgress('${esc(code)}','${esc(p.date)}')">متابعة الإنجاز</button>
+       <button class="b3" onclick="editPlan('${esc(code)}','${esc(p.date)}','${esc(p.review||'')}','${esc(p.memorize||'')}')">تعديل</button>
+       <button class="b4" onclick="delPlan('${esc(code)}','${esc(p.date)}')">حذف</button>`
+    : `<button class="${mine.review?'done':'todo'}" onclick="togglePlan('${esc(code)}','${esc(p.date)}','review')">${mine.review?'✓':'○'} أنجزت المراجعة</button>
+       <button class="${mine.memorize?'done':'todo'}" onclick="togglePlan('${esc(code)}','${esc(p.date)}','memorize')">${mine.memorize?'✓':'○'} أنجزت الحفظ</button>`;
+  return `<div class="pl"><h3>${esc(fmtDay(p.date))}</h3>
+    <div class="txt"><b>تسميعًا:</b> ${esc(p.review||'—')}<br><b>حفظًا:</b> ${esc(p.memorize||'—')}</div>
+    ${owner?`<small>أنجز المراجعة ${ar(rDone)} من ${ar(who)} • أنجز الحفظ ${ar(mDone)} من ${ar(who)}</small>`:''}
+    <div class="acts">${acts}</div></div>`;
+}
+
+async function savePlan(code){
+  const date=document.getElementById('plDate').value||todayKey();
+  const review=document.getElementById('plReview').value.trim();
+  const memorize=document.getElementById('plMem').value.trim();
+  const m=document.getElementById('plMsg');
+  if(!review&&!memorize){ if(m){m.textContent='اكتب المقرر تسميعًا أو حفظًا.';m.style.color='#b42318';} return; }
+  try{
+    const f=await F();
+    await f.db.collection('halaqat').doc(code).collection('plans').doc(date).set({
+      date, review, memorize, by:f.user.uid, byName:myName(), updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    },{merge:true});
+    editDate=null;
+    if(m){m.textContent='تم حفظ خطة '+date+' ✅';m.style.color='#067647';}
+    renderPlan(code,true);
+  }catch(e){
+    if(m){m.textContent='تعذّر الحفظ. تأكد من الاتصال ومن نشر قواعد Firestore.';m.style.color='#b42318';}
+  }
+}
+
+function editPlan(code,date,review,memorize){
+  editDate=date;
+  renderPlan(code,true).then(()=>{
+    document.getElementById('plDate').value=date;
+    document.getElementById('plReview').value=review;
+    document.getElementById('plMem').value=memorize;
+    document.getElementById('plReview').scrollIntoView({behavior:'smooth',block:'center'});
+  });
+}
+
+async function delPlan(code,date){
+  if(!confirm('حذف خطة '+date+'؟')) return;
+  try{
+    const f=await F();
+    const dn=await f.db.collection('halaqat').doc(code).collection('plans').doc(date).collection('done').get();
+    await Promise.all(dn.docs.map(d=>d.ref.delete().catch(()=>{})));
+    await f.db.collection('halaqat').doc(code).collection('plans').doc(date).delete();
+    renderPlan(code,true);
+  }catch(e){alert('تعذّر الحذف')}
+}
+
+async function togglePlan(code,date,field){
+  try{
+    const f=await F();
+    const ref=f.db.collection('halaqat').doc(code).collection('plans').doc(date).collection('done').doc(f.user.uid);
+    const cur=(await ref.get()).data()||{};
+    const next={uid:f.user.uid,name:myName(),review:!!cur.review,memorize:!!cur.memorize,at:firebase.firestore.FieldValue.serverTimestamp()};
+    if(field==='review')next.review=!cur.review; else next.memorize=!cur.memorize;
+    await ref.set(next,{merge:true});
+    renderPlan(code,curOwner);
+  }catch(e){alert('تعذّر تحديث حالة الإنجاز. تأكد من الاتصال.')}
+}
+
+async function planProgress(code,date){
+  const box=document.getElementById('planProgress'); if(!box) return;
+  box.innerHTML='<div class="msg">جاري التحميل...</div>';
+  try{
+    const f=await F(), db=f.db;
+    const [mem,dn]=await Promise.all([
+      db.collection('halaqat').doc(code).collection('members').get(),
+      db.collection('halaqat').doc(code).collection('plans').doc(date).collection('done').get()
+    ]);
+    const dm={}; dn.docs.forEach(d=>dm[d.id]=d.data());
+    const rows=mem.docs.map(m=>({uid:m.id,name:(m.data()||{}).name||'طالب',role:(m.data()||{}).role}));
+    const mark=b=>b?'✅':'⏳';
+    box.innerHTML=`<div class="card" style="background:#faf7ea"><h2>متابعة ${esc(fmtDay(date))}</h2>
+      ${rows.map(r=>{const d=dm[r.uid]||{};return `<div class="row"><div class="nm">${esc(r.name)}${r.role==='owner'?' 👨‍🏫':''}<small>مراجعة ${mark(!!d.review)} • حفظ ${mark(!!d.memorize)}</small></div></div>`}).join('')}
+      <button class="b3" style="margin-top:8px" onclick="document.getElementById('planProgress').innerHTML=''">إغلاق</button></div>`;
+    box.scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){box.innerHTML='<div class="msg">تعذّر تحميل المتابعة.</div>'}
+}
+
 loadMine();
 </script></body></html>

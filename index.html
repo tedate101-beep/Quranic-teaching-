@@ -305,6 +305,8 @@ mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}
       <button class="mi" id="goMark"><i class="fas fa-bookmark"></i> الفاصل المحفوظ</button>
       <button class="mi" id="fullBtn"><i class="fas fa-microphone-lines"></i> تسميع السورة كاملة (بدون إظهار الآيات)</button>
       <button class="mi" id="certBtn"><i class="fas fa-award"></i> شهادة السورة</button>
+      <a class="mi" href="certificates.html"><i class="fas fa-certificate"></i> الشهادات (سورة / جزء / إجازة)</a>
+      <a class="mi" href="verify.html"><i class="fas fa-magnifying-glass"></i> التحقق من شهادة برقمها أو QR</a>
       <a class="mi" href="honor.html"><i class="fas fa-trophy"></i> لوحة الشرف والألقاب</a>
       <a class="mi" href="progress.html"><i class="fas fa-chart-line"></i> مستوى التقدم والورد اليومي</a>
       <a class="mi" href="tajweed.html"><i class="fas fa-book-open"></i> أحكام التجويد</a>
@@ -349,6 +351,7 @@ mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}
   <h3><i class="fas fa-crown"></i> مبارك إتمام السورة!</h3>
   <input type="text" id="certName" placeholder="اكتب اسمك الكامل">
   <canvas id="certCanvas"></canvas>
+  <div id="certNote" style="font-size:12px;color:var(--mut);text-align:center;line-height:1.9;margin:6px 0"></div>
   <button class="btn g" id="certSave"><i class="fas fa-download"></i> حفظ / مشاركة الشهادة</button>
   <button class="btn o" id="certClose">إغلاق</button>
 </div></div>
@@ -679,7 +682,9 @@ mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}
   if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('./sw.js').catch(()=>{}); }
 })();
 </script>
+<script src="qrcode.min.js"></script>
 <script src="certificate.js"></script>
+<script src="certlib.js"></script>
 <script src="reminders.js"></script>
 <script src="honor.js"></script>
 <script>
@@ -1113,20 +1118,46 @@ $('aFull').onclick=()=>{const a=cur();closeAll();openFull(a.s,a.i-1)};
 $('fullBtn').onclick=()=>{closeAll();openFull(S.ayahs.length?S.ayahs[0].s:1,0)};
 
 /* ---------- الشهادة ---------- */
-let certS=0,certSerial='';
+let certS=0,certSerial='',certCode='',certIssuedName='';
+const certSurahName=()=>String(SURAHS[certS-1]||'').replace(/^\s*\d+\.\s*/,'');
+async function issueSurahCert(nm){
+  if(!(window.WMCertRegistry&&window.QuranFirebase&&QuranFirebase.isLoggedIn))return '';
+  try{
+    const code=await WMCertRegistry.issue({type:'surah_recite',typeLabel:'شهادة تسميع السورة',scope:'سورة '+certSurahName(),name:nm,sessions:0});
+    return code||'';
+  }catch(e){console.warn('cert registry:',e);return ''}
+}
+function certNote(){
+  const el=$('certNote');if(!el)return;
+  if(certCode){const u=WMCertRegistry.verifyUrl(certCode);
+    el.innerHTML=`رقم الشهادة: <b>${certCode}</b> • <a href="${u}" target="_blank" style="color:var(--gold2)">صفحة التحقق</a><br>الشهادة مسجّلة في السجل، وأي حد يقدر يتأكد منها بالرقم.`;
+  }else if(window.QuranFirebase&&QuranFirebase.isLoggedIn){
+    el.textContent='هتتوثّق الشهادة في السجل أول ما تحفظها.';
+  }else{
+    el.textContent='سجّل الدخول لتوثيق الشهادة برقم فريد يمكن التحقق منه.';
+  }
+}
 async function openCert(s){
-  certS=s;certSerial=WMCert.serial();
+  certS=s;certCode='';certIssuedName='';certSerial='';
   $('certName').value=ls('studentName','')||(window.QuranFirebase&&QuranFirebase.user&&QuranFirebase.user.displayName)||'';
-  $('certM').classList.add('show');await drawCert();
+  $('certM').classList.add('show');await drawCert();certNote();
 }
 function drawCert(){
   const nm=$('certName').value.trim()||'طالب العلم';lset('studentName',nm);
-  return WMCert.draw({canvas:$('certCanvas'),title:'شهادة إتمام وتفوّق',name:nm,
-    line1:`وذلك لإتمامه تسميع سورة (${SURAHS[certS-1]}) كاملةً واجتياز آياتها بنجاح`,
+  return WMCert.draw({canvas:$('certCanvas'),title:'شهادة تسميع السورة',badge:'تسميع',name:nm,
+    line1:`وذلك لإتمامه تسميع سورة (${certSurahName()}) كاملةً واجتياز آياتها`,
     line2:`عدد الآيات: ${ar(SA[certS-1])} آية`,serial:certSerial});
 }
 $('certName').oninput=()=>{clearTimeout(drawCert.t);drawCert.t=setTimeout(drawCert,300)};
-$('certSave').onclick=async()=>{await drawCert();const r=await WMCert.save($('certCanvas'),'شهادة_سورة_'+SURAHS[certS-1]);
+$('certSave').onclick=async()=>{
+  const nm=$('certName').value.trim()||'طالب العلم';
+  if(!certCode||certIssuedName!==nm){
+    const code=await issueSurahCert(nm);
+    if(code){certCode=code;certSerial=code;certIssuedName=nm;}
+  }
+  await drawCert();certNote();
+  const r=await WMCert.save($('certCanvas'),'شهادة_سورة_'+certSurahName());
+  if(certCode)toast('موثّقة برقم '+certCode);
   if(r==='download')toast('تم تنزيل الشهادة');else if(r==='share'||r==='native')toast('تمت المشاركة / الحفظ')};
 $('certClose').onclick=()=>$('certM').classList.remove('show');
 $('certBtn').onclick=()=>{const s=S.ayahs.length?S.ayahs[0].s:1;const d=prog(s).r.size;
@@ -1261,10 +1292,17 @@ function khContinue(){$('khM').classList.remove('show');goPage(nextUnread())}
 function khReset(){if(confirm('سيتم بدء ختمة جديدة وتصفير تقدم الختمة الحالية (سلسلة الأيام تبقى). متأكد؟')){lset('kh_plan','null');lset('kh_done','[]');openKh()}}
 async function khCert(){
   const t=khTarget();const nm=ls('studentName','')||prompt('اكتب اسمك الكامل للشهادة:')||'طالب العلم';lset('studentName',nm);
+  const days=Math.max(1,Math.floor((Date.now()-new Date(t.plan.start))/864e5));
+  let code='';
+  try{
+    if(window.WMCertRegistry&&QuranFirebase.isLoggedIn)
+      code=await WMCertRegistry.issue({type:'khatma',typeLabel:'شهادة ختم القرآن الكريم',scope:'ختمة '+ar(days)+' يومًا',name:nm,sessions:0});
+  }catch(e){console.warn(e)}
   await WMCert.draw({canvas:$('khCanvas'),title:'شهادة ختم القرآن الكريم',name:nm,
-    line1:`لإتمامه قراءة المصحف الشريف كاملًا خلال ${ar(Math.max(1,Math.floor((Date.now()-new Date(t.plan.start))/864e5)))} يومًا`,
-    line2:'نسأل الله أن يتقبّل منه ويجعله من أهل القرآن',quote:'﴿إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ﴾',serial:WMCert.serial()});
+    line1:`لإتمامه قراءة المصحف الشريف كاملًا خلال ${ar(days)} يومًا`,
+    line2:'نسأل الله أن يتقبّل منه ويجعله من أهل القرآن',quote:'﴿إِنَّ هَٰذَا ٱلْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ﴾',serial:code||WMCert.serial()});
   await WMCert.save($('khCanvas'),'شهادة_ختم_القرآن');
+  if(code)toast('موثّقة برقم '+code);
 }
 $('khBtn').onclick=openKh;updStreak();dayStart();
 
