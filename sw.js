@@ -1,4 +1,4 @@
-const V='mq-shell-v30',SHELL=['./','index.html','progress.html','tajweed.html','certificate.js','reminders.js','honor.js','theme.js','honor.html','halaqa.html','privacy.html','manifest.json','certificates.html','verify.html','certificates.js','certlib.js','whatsnew.js','icon-512.png','qrcode.min.js','jsbarcode.min.js','logo-cert.png'];
+const V='mq-shell-v31',SHELL=['./','index.html','progress.html','tajweed.html','certificate.js','reminders.js','honor.js','theme.js','honor.html','halaqa.html','privacy.html','manifest.json','certificates.html','verify.html','certificates.js','certlib.js','whatsnew.js','icon-512.png','qrcode.min.js','jsbarcode.min.js','logo-cert.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mq-shell')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);

@@ -228,6 +228,27 @@ mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}
 .ach{border:1px solid var(--line);border-radius:14px;padding:10px 6px;background:var(--page);opacity:.55}
 .ach.have{opacity:1;border-color:var(--gold);background:linear-gradient(135deg,var(--page),#d4af3722)}
 .ach .ic{font-size:30px;filter:grayscale(1)}.ach.have .ic{filter:none}.ach b{display:block;font-size:13px}.ach small{display:block;color:var(--mut);font-size:11px;line-height:1.5}
+
+/* ===== القائمة الرئيسية ===== */
+.menu{padding:4px 10px 22px}
+.menu-sec{margin:14px 0 2px}
+.menu-h{display:flex;align-items:center;gap:10px;margin:0 0 10px;font:700 14px 'Reem Kufi',Amiri,serif;color:var(--gold2)}
+.menu-h:before,.menu-h:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,var(--gold2),transparent);opacity:.5}
+.menu-h span{white-space:nowrap}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:13px 8px 11px;border-radius:16px;
+ background:linear-gradient(180deg,var(--page),var(--card));border:1px solid var(--line);color:var(--ink);
+ font:700 12.5px/1.45 Cairo,sans-serif;text-align:center;text-decoration:none;box-shadow:0 2px 0 #0000000a;transition:transform .15s,border-color .15s}
+.tile:active{transform:translateY(1px);border-color:var(--gold2)}
+.tile .ti{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:19px;
+ background:linear-gradient(135deg,#d4af371f,#d4af3752);border:1px solid var(--gold2);box-shadow:inset 0 0 0 2px #ffffff66}
+.tile b{display:block;font-weight:700}
+.tile em{font-style:normal;color:var(--gold2)}
+.tile.danger{border-color:#e6bcb8;color:#a12b22}
+.tile.danger .ti{background:linear-gradient(135deg,#f8ded9,#efbfb9);border-color:#c0392b}
+.tabs button.on{color:var(--green2);border-bottom-color:var(--gold)}
+.dh{background:linear-gradient(165deg,#0a1d15,#123a2b 55%,#0a1d15);border-bottom:3px solid var(--gold)}
+.dh:after{content:"✦ ✦ ✦";display:block;color:var(--gold);opacity:.45;font-size:10px;letter-spacing:7px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -254,7 +275,7 @@ mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}
 
 <aside class="drawer" id="drawer">
   <div class="dh"><h2>المصحف المعلّم</h2><p id="who">إشراف وتطوير المهندس وائل محمد</p><p id="dhStreak" style="margin-top:6px;font-weight:700;color:#f6e7b0"></p></div>
-  <div class="tabs"><button class="on" data-t="surah">السور</button><button data-t="juz">الأجزاء</button><button data-t="set">الإعدادات</button><button data-t="more">المزيد</button></div>
+  <div class="tabs"><button class="on" data-t="surah">السور</button><button data-t="juz">الأجزاء</button><button data-t="set">الإعدادات</button><button data-t="more">القائمة</button></div>
   <div class="dbody">
     <div class="list" id="tab-surah"></div>
     <div class="list" id="tab-juz" style="display:none"></div>
@@ -285,34 +306,59 @@ mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}
       <div class="row"><button class="btn o" style="margin:0" onclick="$('tjM').classList.add('show')">🎨 دليل الألوان</button></div>
       <div class="row"><label>وضع الحفظ (إخفاء الآيات)</label><input type="checkbox" id="hideMode"></div>
     </div>
-    <div id="tab-more" style="display:none">
-      <button class="mi" id="dayBtn"><i class="fas fa-sun"></i> آية اليوم</button>
-      <button class="mi" id="stBtn"><i class="fas fa-chart-column"></i> إحصاءاتي ونشاطي</button>
-      <button class="mi" id="favBtn"><i class="fas fa-star"></i> مفضلتي وملاحظاتي</button>
-      <button class="mi" id="installBtn"><i class="fas fa-download"></i> ثبّت التطبيق على هاتفك</button>
-      <button class="mi" id="msBtn"><i class="fas fa-bullseye"></i> مهامي اليوم <b id="msCnt" style="margin-inline-start:6px;color:var(--gold2)"></b></button>
-      <button class="mi" id="achBtn"><i class="fas fa-medal"></i> إنجازاتي وأوسمتي</button>
-      <a class="mi" href="halaqa.html"><i class="fas fa-users"></i> الحلقات (معلّم وطلاب)</a>
-      <button class="mi" id="rvBtn"><i class="fas fa-calendar-check"></i> المراجعة الذكية <b id="rvCnt" style="margin-inline-start:6px;color:var(--gold2)"></b></button>
-      <button class="mi" id="hifzMenu"><i class="fas fa-microphone-lines"></i> تسميع الصفحة بالحفظ (الكلمات تظهر وأنت تتلو)</button>
-      <button class="mi" id="quizBtn"><i class="fas fa-brain"></i> كويز الآيات (اختبر نفسك + نقاط)</button>
-      <button class="mi" id="dataBtn"><i class="fas fa-database"></i> بياناتي والتحميل الكامل للأوفلاين</button>
-      <button class="mi" id="khBtn"><i class="fas fa-circle-notch"></i> ختمتي — خطة ختم القرآن 🔥</button>
-      <button class="mi" id="tourBtn"><i class="fas fa-circle-question"></i> دليل الاستخدام (جولة تعريفية)</button>
-      <button class="mi" id="dlPage"><i class="fas fa-cloud-arrow-down"></i> تحميل هذه الصفحة للأوفلاين</button>
-      <button class="mi" id="dlSurah"><i class="fas fa-download"></i> تحميل السورة الحالية للأوفلاين</button>
-      <button class="mi" id="goPage"><i class="fas fa-file-lines"></i> الانتقال إلى صفحة...</button>
-      <button class="mi" id="goMark"><i class="fas fa-bookmark"></i> الفاصل المحفوظ</button>
-      <button class="mi" id="fullBtn"><i class="fas fa-microphone-lines"></i> تسميع السورة كاملة (بدون إظهار الآيات)</button>
-      <button class="mi" id="certBtn"><i class="fas fa-award"></i> شهادة السورة</button>
-      <a class="mi" href="certificates.html"><i class="fas fa-certificate"></i> الشهادات (سورة / جزء / إجازة)</a>
-      <a class="mi" href="verify.html"><i class="fas fa-magnifying-glass"></i> التحقق من شهادة برقمها أو QR</a>
-      <a class="mi" href="honor.html"><i class="fas fa-trophy"></i> لوحة الشرف والألقاب</a>
-      <a class="mi" href="progress.html"><i class="fas fa-chart-line"></i> مستوى التقدم والورد اليومي</a>
-      <a class="mi" href="tajweed.html"><i class="fas fa-book-open"></i> أحكام التجويد</a>
-      <a class="mi" href="privacy.html"><i class="fas fa-shield-halved"></i> سياسة الخصوصية</a>
-      <button class="mi" id="delAcc" style="color:#c0392b"><i class="fas fa-user-slash" style="color:#c0392b"></i> حذف حسابي وبياناتي</button>
-      <button class="mi" id="logout"><i class="fas fa-right-from-bracket"></i> تسجيل الخروج</button>
+    <div id="tab-more" style="display:none" class="menu">
+      <section class="menu-sec">
+        <h5 class="menu-h"><span>القرآن</span></h5>
+        <div class="tiles">
+          <button class="tile" id="dayBtn"><span class="ti">☀️</span><b>آية اليوم</b></button>
+          <button class="tile" id="khBtn"><span class="ti">📿</span><b>ختمتي وخطة الختم</b></button>
+          <button class="tile" id="quizBtn"><span class="ti">🧠</span><b>كويز الآيات</b></button>
+          <button class="tile" id="rvBtn"><span class="ti">📅</span><b>المراجعة الذكية <em id="rvCnt"></em></b></button>
+          <button class="tile" id="favBtn"><span class="ti">⭐</span><b>مفضلتي وملاحظاتي</b></button>
+          <button class="tile" id="msBtn"><span class="ti">🎯</span><b>مهامي اليوم <em id="msCnt"></em></b></button>
+          <button class="tile" id="goPage"><span class="ti">🔢</span><b>انتقل إلى صفحة</b></button>
+          <button class="tile" id="goMark"><span class="ti">🔖</span><b>الفاصل المحفوظ</b></button>
+        </div>
+      </section>
+      <section class="menu-sec">
+        <h5 class="menu-h"><span>الحفظ والتسميع</span></h5>
+        <div class="tiles">
+          <button class="tile" id="hifzMenu"><span class="ti">🎙️</span><b>تسميع الصفحة بالحفظ</b></button>
+          <button class="tile" id="fullBtn"><span class="ti">🎧</span><b>تسميع السورة كاملة</b></button>
+          <button class="tile" id="certBtn"><span class="ti">🎖️</span><b>شهادة السورة</b></button>
+        </div>
+      </section>
+      <section class="menu-sec">
+        <h5 class="menu-h"><span>التجويد</span></h5>
+        <div class="tiles">
+          <a class="tile" href="tajweed.html"><span class="ti">📖</span><b>أحكام التجويد</b></a>
+        </div>
+      </section>
+      <section class="menu-sec">
+        <h5 class="menu-h"><span>حلقتي وتقدمي</span></h5>
+        <div class="tiles">
+          <a class="tile" href="halaqa.html"><span class="ti">👥</span><b>الحلقات</b></a>
+          <a class="tile" href="honor.html"><span class="ti">🏆</span><b>لوحة الشرف</b></a>
+          <a class="tile" href="progress.html"><span class="ti">📈</span><b>مستوى التقدم</b></a>
+          <button class="tile" id="stBtn"><span class="ti">📊</span><b>إحصاءاتي</b></button>
+          <button class="tile" id="achBtn"><span class="ti">🏅</span><b>إنجازاتي وأوسمتي</b></button>
+          <a class="tile" href="certificates.html"><span class="ti">📜</span><b>الشهادات</b></a>
+          <a class="tile" href="verify.html"><span class="ti">🔎</span><b>التحقق من شهادة</b></a>
+        </div>
+      </section>
+      <section class="menu-sec">
+        <h5 class="menu-h"><span>التطبيق وبياناتي</span></h5>
+        <div class="tiles">
+          <button class="tile" id="dataBtn"><span class="ti">💾</span><b>بياناتي والأوفلاين</b></button>
+          <button class="tile" id="dlPage"><span class="ti">⬇️</span><b>تحميل هذه الصفحة</b></button>
+          <button class="tile" id="dlSurah"><span class="ti">📥</span><b>تحميل السورة</b></button>
+          <button class="tile" id="installBtn"><span class="ti">📱</span><b>ثبّت التطبيق</b></button>
+          <button class="tile" id="tourBtn"><span class="ti">❓</span><b>دليل الاستخدام</b></button>
+          <a class="tile" href="privacy.html"><span class="ti">🛡️</span><b>سياسة الخصوصية</b></a>
+          <button class="tile" id="logout"><span class="ti">🚪</span><b>تسجيل الخروج</b></button>
+          <button class="tile danger" id="delAcc"><span class="ti">🗑️</span><b>حذف حسابي</b></button>
+        </div>
+      </section>
     </div>
   </div>
 </aside>
@@ -1615,23 +1661,30 @@ async function drawAyahCard(){
   y+=30;
   const taf=String(a.taf||'').trim();
   const footTop=H-(story?200:172);
-  const tafH=taf?(story?540:(CARD.tall?400:300)):0;
+  let tafFs=0,tafLines=[],tafH=0;
+  if(taf){
+    const maxTW=W-176-72,maxH=story?580:(CARD.tall?430:330);
+    for(tafFs=story?34:32;tafFs>=19;tafFs-=2){
+      c.font=`600 ${tafFs}px Cairo,sans-serif`;tafLines=wrapLines(c,taf,maxTW);
+      if(tafLines.length*tafFs*1.7+104<=maxH)break;
+    }
+    const allLines=tafLines.length;
+    while(tafLines.length>2&&tafLines.length*tafFs*1.7+104>maxH)tafLines=tafLines.slice(0,-1);
+    if(tafLines.length<allLines)tafLines[tafLines.length-1]=tafLines[tafLines.length-1].replace(/[،\s]+$/,'')+'…';
+    tafH=tafLines.length*tafFs*1.7+104;
+  }
   const tafTop=footTop-tafH-(taf?28:0);
   const top=y+40,bottom=taf?tafTop-22:footTop-46,maxW=W-190;
   const txt=a.text+' ﴿'+ar(a.i)+'﴾';let fs=story?80:74,lines=[];
   for(;fs>=24;fs-=2){c.font=`400 ${fs}px "Amiri Quran",serif`;lines=wrapLines(c,txt,maxW);if(lines.length*fs*1.95<=bottom-top)break}
   c.fillStyle=st.ink;c.font=`400 ${fs}px "Amiri Quran",serif`;
   const th=lines.length*fs*1.95,y0=top+((bottom-top)-th)/2+fs*1.4;lines.forEach((l,i)=>c.fillText(l,W/2,y0+i*fs*1.95));
-  if(taf){
+  if(taf&&tafLines.length){
     const bx=88,bw=W-176;
     c.save();c.fillStyle='rgba(255,255,255,.10)';c.strokeStyle=st.acc;c.lineWidth=2;roundRect(c,bx,tafTop,bw,tafH,26);c.fill();c.stroke();c.restore();
-    c.fillStyle=st.acc;c.font='700 30px "Reem Kufi",serif';c.fillText('التفسير الميسر',W/2,tafTop+50);
-    const avail=tafH-96,tw=bw-70;let tf=34,tl=[];
-    for(;tf>=19;tf-=2){c.font=`600 ${tf}px Cairo,sans-serif`;tl=wrapLines(c,taf,tw);if(tl.length*tf*1.7<=avail)break}
-    while(tl.length>2&&tl.length*tf*1.7>avail){tl=tl.slice(0,-1)}
-    if(tl.length&&wrapLines(c,taf,tw).length>tl.length)tl[tl.length-1]=tl[tl.length-1].replace(/[،\s]+$/,'')+'…';
-    c.fillStyle=st.sub;c.font=`600 ${tf}px Cairo,sans-serif`;
-    const ty=tafTop+96+tf;tl.forEach((l,i)=>c.fillText(l,W/2,ty+i*tf*1.7));
+    c.fillStyle=st.acc;c.font='700 28px "Reem Kufi",serif';c.fillText('التفسير الميسر',W/2,tafTop+46);
+    c.fillStyle=st.sub;c.font=`600 ${tafFs}px Cairo,sans-serif`;
+    const ty=tafTop+96+tafFs*0.6;tafLines.forEach((l,i)=>c.fillText(l,W/2,ty+i*tafFs*1.7));
   }
   c.fillStyle=st.sub;c.font='600 34px Cairo,sans-serif';c.fillText('سورة '+SURAHS[a.s-1]+' • آية '+ar(a.i),W/2,H-138);
   c.fillStyle=st.acc;c.font='700 30px "Reem Kufi",serif';c.fillText('المصحف المعلّم',W/2,H-88);
