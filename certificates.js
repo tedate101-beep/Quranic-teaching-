@@ -15,6 +15,16 @@
 
   const R = () => window.WMCertRegistry;
   const ls = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  /* ختمة سابقة: إقرار المستخدم بأنه ختم القرآن قبل استخدام التطبيق، بتاريخ حقيقي */
+  const PREV_KEY = 'ij_prev_khatma';
+  function prevKhatma() { const v = ls(PREV_KEY, null); return (v && v.date) ? v : null; }
+  function setPrevKhatma(date) {
+    const v = date ? { date: String(date).slice(0, 10), at: new Date().toISOString() } : null;
+    try { if (v) localStorage.setItem(PREV_KEY, JSON.stringify(v)); else localStorage.removeItem(PREV_KEY); } catch (e) {}
+    const F = window.QuranFirebase;
+    if (F && F.isLoggedIn) { try { F.db.collection('users').doc(F.user.uid).set({ prevKhatma: v }, { merge: true }); } catch (e) {} }
+    return v;
+  }
 
   function msg(text, ok) {
     const el = $('issueMsg');
@@ -76,6 +86,10 @@
         }
       } catch (e) {}
       try { SESS = await R().countSessions(); } catch (e) { SESS = { days: 0, list: [] }; }
+      try { const doc = await F.db.collection('users').doc(F.user.uid).get();
+        const pv = doc.exists ? (doc.data() || {}).prevKhatma : null;
+        if (pv && pv.date && !prevKhatma()) localStorage.setItem(PREV_KEY, JSON.stringify(pv));
+      } catch (e) {}
     }
     const nm = $('stName');
     if (nm && !nm.value) nm.value = localStorage.getItem('studentName') || (F && F.user && (F.user.displayName || F.user.email)) || '';
@@ -116,11 +130,28 @@
         <div class="prog" id="progTxt">${progLine(c, t.mode === 'recited' ? 'تسميع' : 'قراءة')}</div>`;
       $('selScope').onchange = e => { state.juz = Number(e.target.value); renderScope(); };
     } else {
-      const fc = fullCoverage('recited');
+      const fc = fullCoverage('recited'), pv = prevKhatma();
       box.innerHTML = `<h2>شرط الإجازة</h2>
-        <div class="prog">${SESS.days >= 30 ? '✅' : '⏳'} الجلسات المسجّلة: <b>${ar(SESS.days)}</b> من <b>٣٠</b> جلسة<br>
-        <small>تُحتسب الجلسة من أي يوم فيه تلاوة محفوظة في سجلك (ورد يومي أو إنجاز خطة حلقة).</small><br>
-        <small>تغطية التسميع الحالية: ${ar(Math.round(fc.pct * 100))}٪ من آيات المصحف</small></div>`;
+        <div class="prog">
+          ${pv ? '✅' : '⏳'} ختمة سابقة: ${pv ? `<b>${fmtShort(pv.date)}</b>` : '<small>غير مسجّلة</small>'}<br>
+          <small>لو أنت ختمت القرآن قبل استخدام التطبيق، سجّل تاريخ ختمك الحقيقي — إقرارك ده بديل عن شرط الـ٣٠ جلسة.</small>
+        </div>
+        <div class="row" style="display:flex;gap:8px;align-items:center;margin:8px 0">
+          <input id="prevDate" type="date" value="${pv ? pv.date : ''}" style="flex:1;margin:0">
+          <button class="b2" id="prevSave" style="width:auto;padding:10px 16px">${pv ? 'تعديل' : 'تسجيل'}</button>
+        </div>
+        <div class="prog">
+          ${SESS.days >= 30 ? '✅' : '⏳'} الجلسات المسجّلة: <b>${ar(SESS.days)}</b> من <b>٣٠</b> جلسة<br>
+          ${fc.pct >= 1 ? '✅' : '⏳'} تغطية التسميع: <b>${ar(Math.round(fc.pct * 100))}٪</b> من آيات المصحف<br>
+          <small>${pv ? 'الإجازة هتصدر على أساس إقرارك بالختمة السابقة.' : 'الإجازة بتتطلب ٣٠ جلسة مسجّلة وتغطية تسميع كاملة، أو تسجيل ختمة سابقة بتاريخها.'}</small>
+        </div>`;
+      const pb = $('prevSave'), pd = $('prevDate');
+      if (pb && pd) pb.onclick = () => {
+        const d = pd.value;
+        if (!d) { msg('اختار تاريخ ختمك.'); return; }
+        if (new Date(d) > new Date()) { msg('التاريخ لازم يكون في الماضي.'); return; }
+        setPrevKhatma(d); msg('تم تسجيل ختمتك السابقة ✅', true); renderScope();
+      };
     }
   }
 
@@ -150,7 +181,11 @@
       scope = 'الجزء ' + ar(state.juz);
     } else {
       sessions = SESS.days;
-      if (sessions < 30) { msg(`الإجازة بتتطلب ٣٠ جلسة، وعندك ${ar(sessions)} جلسة مسجّلة.`); return; }
+      const pv = prevKhatma(), fc = fullCoverage('recited');
+      if (!pv) {
+        if (sessions < 30) { msg(`الإجازة بتتطلب ٣٠ جلسة مسجّلة، وعندك ${ar(sessions)}. أو سجّل ختمتك السابقة بتاريخها.`); return; }
+        if (fc.pct < 1) { msg(`لازم تغطية تسميع كاملة للقرآن (${ar(fc.done)} من ${ar(fc.total)} آية). أو سجّل ختمتك السابقة بتاريخها.`); return; }
+      }
       scope = 'القرآن الكريم كاملًا';
     }
 
@@ -193,10 +228,13 @@
       const end = list.length ? fmtShort(list[list.length - 1]) : fmtShort(new Date().toISOString().slice(0, 10));
       let days = 0;
       try { days = list.length ? Math.max(1, Math.round((new Date(list[list.length - 1]) - new Date(list[0])) / 864e5) + 1) : 0; } catch (e) {}
+      const pv = prevKhatma();
       const cover = fc.pct >= 1
         ? 'تغطية كاملة لصفحات المصحف الست مئة وأربع وأجزائه الثلاثين'
         : `تغطية بلغت ${ar(Math.round(fc.pct * 100))}٪ من آيات المصحف`;
-      const body = `قد أتمّ ${ar(sessions)} جلسة من تلاوة القرآن الكريم، من أول سورة الفاتحة إلى آخر سورة الناس، برواية حفص عن عاصم، على ما يوافق مصحف المدينة النبوية، في مدة ${ar(days)} يومًا، من ${start} إلى ${end}، على ما هو مسجّل في التطبيق ومحفوظ في سجلّه. وقد جرى على ذلك تدقيقٌ آليٌّ في التطبيق: ${cover}، ومقادير تلاوة متناسبة مع ما شُكّل من صفحات وأوقات، فسلم السجلّ من الخلل. وصدرت هذه الإجازة موثّقةً برمزها المطبوع فيها، وأوصي حاملها بتقوى الله تعالى، وإخلاص النية له، ولزوم التلاوة والمراجعة، فإن خير الناس من تعلّم القرآن وعلّمه. والله الموفق والهادي إلى سواء السبيل، وصلى الله على سيدنا محمد وعلى آله وصحبه وسلم.`;
+      const body = pv
+        ? `قد أقرّ بأنه أتمّ ختم القرآن الكريم كاملًا، من أول سورة الفاتحة إلى آخر سورة الناس، برواية حفص عن عاصم، على ما يوافق مصحف المدينة النبوية، وأن ختمه كان بتاريخ ${fmtShort(pv.date)}. وصدرت هذه الإجازة بناءً على إقراره المذكور ومسؤوليته عنه، لا على قياسٍ آليٍّ من التطبيق. وأوصي حاملها بتقوى الله تعالى، وإخلاص النية له، ولزوم التلاوة والمراجعة، فإن خير الناس من تعلّم القرآن وعلّمه. والله الموفق والهادي إلى سواء السبيل، وصلى الله على سيدنا محمد وعلى آله وصحبه وسلم.`
+        : `قد أتمّ ${ar(sessions)} جلسة من تلاوة القرآن الكريم، من أول سورة الفاتحة إلى آخر سورة الناس، برواية حفص عن عاصم، على ما يوافق مصحف المدينة النبوية، في مدة ${ar(days)} يومًا، من ${start} إلى ${end}، على ما هو مسجّل في التطبيق ومحفوظ في سجلّه. وقد جرى على ذلك تدقيقٌ آليٌّ في التطبيق: ${cover}، ومقادير تلاوة متناسبة مع ما شُكّل من صفحات وأوقات، فسلم السجلّ من الخلل. وصدرت هذه الإجازة موثّقةً برمزها المطبوع فيها، وأوصي حاملها بتقوى الله تعالى، وإخلاص النية له، ولزوم التلاوة والمراجعة، فإن خير الناس من تعلّم القرآن وعلّمه. والله الموفق والهادي إلى سواء السبيل، وصلى الله على سيدنا محمد وعلى آله وصحبه وسلم.`;
       await WMCert.drawIjazah({
         canvas: c, name, body, code, qrText,
         hijri: hijriToday(), greg: gregToday()
