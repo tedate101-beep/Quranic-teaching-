@@ -462,7 +462,7 @@
     // obj4 (image, binary)
     offsets.push(offset); offset += imgHead.length + imgLen + imgTail.length;
     // obj5
-    offsets.push(offset); parts.push(objs[4]); offset += objs[4].length;
+    offsets.push(offset); parts.push(objs[3]); offset += objs[3].length;
     const xrefPos = offset;
     let xref = 'xref\n0 6\n0000000000 65535 f \n';
     offsets.forEach(o => { xref += ('0000000000' + o).slice(-10) + ' 00000 n \n'; });
