@@ -64,6 +64,37 @@
     return true;
   }
 
+  /* ---------- لوجو التطبيق (logo-cert.png محلي في الريبو) ---------- */
+  let logoImg = null, logoLoading = null;
+  function loadLogo() {
+    if (logoImg) return Promise.resolve(logoImg);
+    if (logoLoading) return logoLoading;
+    logoLoading = new Promise(res => {
+      const im = new Image();
+      im.onload = () => { logoImg = im; res(im); };
+      im.onerror = () => res(null);
+      im.src = 'logo-cert.png?v=1';
+    });
+    return logoLoading;
+  }
+  function drawLogo(ctx, x, y, size) {
+    if (!logoImg) return false;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(logoImg, x, y, size, size);
+    ctx.restore();
+    return true;
+  }
+  function drawLogoInCircle(ctx, cx, cy, r) {
+    if (!logoImg) return false;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.closePath(); ctx.clip();
+    ctx.drawImage(logoImg, cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+    return true;
+  }
+
   /* ---------- باركود Code 128 (JsBarcode محلي في الريبو) ---------- */
   function barcodeCanvas(text, barWidth, barHeight) {
     if (typeof window.JsBarcode !== 'function') return null;
@@ -179,7 +210,7 @@
 
   window.WMCertRegistry = {
     BASE, TYPES, normalize, genCode, verifyUrl, issue, get, countSessions,
-    qrMatrix, drawQR, qrDataURL, barcodeCanvas, drawBarcode,
+    qrMatrix, drawQR, qrDataURL, barcodeCanvas, drawBarcode, loadLogo, drawLogo, drawLogoInCircle,
     typeLabel: t => (TYPES[t] || {}).label || 'شهادة'
   };
 })();

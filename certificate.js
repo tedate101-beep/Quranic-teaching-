@@ -83,6 +83,7 @@
    */
   async function draw(opts) {
     await loadFonts();
+    try { if (window.WMCertRegistry && WMCertRegistry.loadLogo) await WMCertRegistry.loadLogo(); } catch (e) {}
     if (opts.variant === 'champion') return drawChampion(opts);
     const c = opts.canvas;
     c.width = W; c.height = H;
@@ -165,12 +166,11 @@
     ctx.fillText('تاريخ الإصدار', W - 190, 1040);
     ctx.fillStyle = GREEN; ctx.font = '700 38px "Cairo",sans-serif';
     ctx.fillText(date, W - 190, 1090);
-    ctx.fillStyle = GREEN; ctx.font = '700 28px "Cairo",sans-serif';
-    ctx.fillText('رقم الشهادة: ' + (opts.serial || ''), W - 190, 1138);
     if (window.WMCertRegistry && opts.serial) {
-      ctx.textAlign = 'left';
-      window.WMCertRegistry.drawBarcode(ctx, W - 560, 1144, 400, 52, opts.serial);
+      window.WMCertRegistry.drawBarcode(ctx, W / 2 - 210, 1024, 420, 66, opts.serial);
     }
+    ctx.textAlign = 'center'; ctx.fillStyle = GREEN; ctx.font = '700 32px "Cairo",sans-serif';
+    ctx.fillText('رقم الشهادة: ' + (opts.serial || ''), W / 2, 1132);
 
     ctx.textAlign = 'left'; ctx.fillStyle = '#3b3b3b'; ctx.font = '400 32px "Cairo",sans-serif';
     ctx.fillText('إشراف وتطوير', 190, 1040);
@@ -179,7 +179,7 @@
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(190, 1115); ctx.lineTo(640, 1115); ctx.stroke();
 
-    seal(ctx, W / 2, 1075);
+    if (window.WMCertRegistry) window.WMCertRegistry.drawLogo(ctx, 236, 112, 200);
     return c;
   }
 
@@ -344,6 +344,7 @@
   /** إجازة القرآن — تصميم الإجازة الرسمي (نفس الخلفية والإطار) مع QR وكود */
   async function drawIjazah(opts) {
     await loadFonts();
+    try { if (window.WMCertRegistry && WMCertRegistry.loadLogo) await WMCertRegistry.loadLogo(); } catch (e) {}
     const c = opts.canvas; c.width = W; c.height = H;
     const ctx = c.getContext('2d');
     ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -399,6 +400,8 @@
     ctx.fillText(opts.greg || '', W / 2, dy + 38);
 
     seal(ctx, 248, 972);
+    if (window.WMCertRegistry) window.WMCertRegistry.drawLogoInCircle(ctx, 248, 972, 84);
+    if (window.WMCertRegistry) window.WMCertRegistry.drawLogo(ctx, 232, 84, 150);
     ctx.textAlign = 'center'; ctx.fillStyle = '#5a6272'; ctx.font = '400 22px "Cairo",sans-serif';
     ctx.fillText('ختم منصة «المصحف المعلّم»', 248, 1122);
 
