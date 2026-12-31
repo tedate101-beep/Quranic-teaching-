@@ -12,7 +12,7 @@
   ];
 
   var css=[
-    '#wnOv{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;',
+    '#wnOv{position:fixed;inset:0;z-index:10001;display:flex;align-items:center;justify-content:center;',
     'padding:16px;background:#000b;backdrop-filter:blur(2px);animation:wnFade .25s ease}',
     '@keyframes wnFade{from{opacity:0}to{opacity:1}}',
     '#wnOv .wnCard{background:var(--card,#fff);color:var(--ink,#1d1d1b);width:min(480px,100%);max-height:92vh;overflow:auto;',
@@ -49,7 +49,7 @@
         }).join('')+'</div>'
       +'<div class="wnFoot"><button class="wnGo" id="wnGo">تمام، يلا نبدأ</button>'
       +'<a class="wnLink" href="certificates.html">شوف الشهادات الجديدة</a>'
-      +'<div class="wnVer">الإصدار ٢٩ • تظهر الرسالة مرة واحدة بس</div></div>'
+      +'<div class="wnVer">نسخة التطبيق ٢٩ • تظهر الرسالة مرة واحدة بس</div></div>'
       +'</div>';
     document.body.appendChild(ov);
     function close(){ try{localStorage.setItem(KEY,'1')}catch(e){} if(ov.parentNode)ov.parentNode.removeChild(ov); }
