@@ -371,7 +371,7 @@ mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}
   <h3>🖼 صورة للمشاركة</h3><canvas id="cardC" class="cardv"></canvas>
   <div class="chips" id="cardSty"></div>
   <div class="chips"><button id="cardSz">الحجم: طولي</button></div>
-  <button class="btn g" id="cardSave">⬇ حفظ / مشاركة</button><button class="btn o" onclick="$('cardM').classList.remove('show')">إغلاق</button></div></div>
+  <button class="btn g" id="cardSave">⬇ حفظ / مشاركة</button><button class="btn" id="cardStory">📲 ستوري واتساب</button><button class="btn o" onclick="$('cardM').classList.remove('show')">إغلاق</button></div></div>
 <div class="modal" id="hlM"><div class="mc"><h3>🖍 تمييز وملاحظة</h3><div id="hlRef" style="font-size:13px;color:var(--mut)"></div>
   <div class="cdots" id="hlDots"></div>
   <textarea id="hlNote" placeholder="اكتب ملاحظتك على هذه الآية (اختياري)" style="width:100%;height:90px;border-radius:12px;border:1px solid var(--line);padding:10px;font:600 14px Cairo;background:var(--page);color:var(--ink)"></textarea>
@@ -751,19 +751,28 @@ function stripBsm(text,surah,num){
 async function loadPage(n){
   const my=++S.jobId;
   $('page').innerHTML='<div class="loading"><i class="fas fa-spinner fa-spin"></i> جاري التحميل...</div>';
-  let t,a;
-  try{
-    t=await api(`page/${n}/quran-uthmani`);
-    try{a=await api(`page/${n}/${S.reciter}`)}catch(e){a=null}
-  }catch(e){if(my===S.jobId)$('page').innerHTML='<div class="loading">تعذّر التحميل، تأكد من الإنترنت ثم <button class="btn" onclick="loadPage(S.page)">أعد المحاولة</button></div>';return}
+  let t;
+  try{ t=await api(`page/${n}/quran-uthmani`); }
+  catch(e){ if(my===S.jobId)$('page').innerHTML='<div class="loading">تعذّر التحميل، تأكد من الإنترنت ثم <button class="btn" onclick="loadPage(S.page)">أعد المحاولة</button></div>'; return; }
   if(my!==S.jobId)return;
   S.page=n;lset('mq_page',n);
   S.ayahs=t.data.ayahs.map((x,i)=>({n:x.number,s:x.surah.number,sn:x.surah.name.replace(/^سُورَةُ\s*/,''),i:x.numberInSurah,juz:x.juz,
-    text:stripBsm(x.text,x.surah.number,x.numberInSurah),src:[eaUrl(S.reciter,x.surah.number,x.numberInSurah),a&&a.data.ayahs[i]&&a.data.ayahs[i].audio,eaUrl('ar.alafasy',x.surah.number,x.numberInSurah)].filter(Boolean)}));
+    text:stripBsm(x.text,x.surah.number,x.numberInSurah),
+    src:[eaUrl(S.reciter,x.surah.number,x.numberInSurah),eaUrl('ar.alafasy',x.surah.number,x.numberInSurah)].filter(Boolean)}));
   S.ayahs.forEach(x=>x.sn=SURAHS[x.s-1]);
-  render();window.scrollTo(0,0);preload(n+1);clearTimeout(S.rt);S.rt=setTimeout(()=>{if(S.page===n&&typeof markRead==='function')markRead(n)},6000);
+  render();window.scrollTo(0,0);
+  audioList(n,my);preload(n+1);if(n>1)preload(n-1);
+  clearTimeout(S.rt);S.rt=setTimeout(()=>{if(S.page===n&&typeof markRead==='function')markRead(n)},6000);
 }
-function preload(n){if(n<=604)api(`page/${n}/quran-uthmani`).catch(()=>{})}
+/* روابط صوت القارئ بتيجي في الخلفية — الصفحة تظهر الأول والنص من الكاش */
+async function audioList(n,my){
+  try{const a=await api(`page/${n}/${S.reciter}`);
+    if(my!==S.jobId||S.page!==n||!a||!a.data||!a.data.ayahs)return;
+    a.data.ayahs.forEach((x,i)=>{const y=S.ayahs[i];if(y&&x.audio&&y.src.indexOf(x.audio)<0)y.src.splice(1,0,x.audio)});
+  }catch(e){}
+}
+function netSaver(){try{const c=navigator.connection;if(!c)return false;if(c.saveData)return true;return /^(slow-2g|2g)$/.test(c.effectiveType||'')}catch(e){return false}}
+function preload(n){if(n<1||n>604)return;if(netSaver())return;api(`page/${n}/quran-uthmani`).catch(()=>{})}
 
 /* ---------- التقدم ---------- */
 function prog(s){
@@ -1574,33 +1583,65 @@ $('tjOn').checked=TJ_ON();$('tjOn').onchange=e=>{lset('mq_tj',e.target.checked?'
 
 /* ---------- صورة الآية للمشاركة ---------- */
 const CARD_STYLES={emerald:{n:'زمردي',bg:['#0f281e','#1b4332'],ink:'#fff7dc',acc:'#d4af37',sub:'#cfe3d6'},night:{n:'ليلي',bg:['#0a0f1c','#1a2440'],ink:'#f2f4ff',acc:'#8fb3ff',sub:'#aab4d4'},gold:{n:'ذهبي',bg:['#fff4c9','#f0d27a'],ink:'#2b1d00',acc:'#8a6a0a',sub:'#5a4510'},paper:{n:'ورقي',bg:['#fffbee','#efe6cc'],ink:'#1d1d1b',acc:'#1b6b52',sub:'#555'}};
-const CARD={a:null,style:'emerald',tall:true,mode:'ayah'};
+const CARD={a:null,style:'emerald',tall:true,story:false,mode:'ayah'};
 function cardStar(c,cx,cy,r){c.beginPath();for(let i=0;i<16;i++){const a=Math.PI/8*i-Math.PI/2,rr=i%2?r*.55:r;c.lineTo(cx+rr*Math.cos(a),cy+rr*Math.sin(a))}c.closePath()}
 function cardBase(canvas){
-  const st=CARD_STYLES[CARD.style],W=1080,H=CARD.tall?1350:1080;canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');
+  const st=CARD_STYLES[CARD.style],W=1080,H=CARD.story?1920:(CARD.tall?1350:1080);canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');
   const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,st.bg[0]);g.addColorStop(1,st.bg[1]);c.fillStyle=g;c.fillRect(0,0,W,H);
+  const rg=c.createRadialGradient(W/2,H*0.30,60,W/2,H*0.30,W*0.9);rg.addColorStop(0,st.acc+'26');rg.addColorStop(1,'transparent');c.fillStyle=rg;c.fillRect(0,0,W,H);
   c.strokeStyle=st.acc;c.lineWidth=6;c.strokeRect(36,36,W-72,H-72);c.lineWidth=2;c.strokeRect(54,54,W-108,H-108);
   c.fillStyle=st.acc;cardStar(c,W/2,112,30);c.fill();c.direction='rtl';c.textAlign='center';
   return{c,W,H,st};
 }
 function wrapLines(c,text,maxW){const w=text.split(' '),out=[];let l='';w.forEach(x=>{const t=l?l+' '+x:x;if(c.measureText(t).width>maxW&&l){out.push(l);l=x}else l=t});if(l)out.push(l);return out}
+let CARD_LOGO=null;
+function loadCardLogo(){
+  if(CARD_LOGO)return Promise.resolve(CARD_LOGO);
+  return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;CARD_LOGO=v;res(v)}};
+    const im=new Image();im.onload=()=>fin(im);im.onerror=()=>fin(null);im.src='icon-512.png';setTimeout(()=>fin(null),2500)});
+}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 async function drawAyahCard(){
-  const canvas=$('cardC');try{await document.fonts.load('60px "Amiri Quran"');await document.fonts.load('700 40px "Reem Kufi"');await document.fonts.load('600 30px "Cairo"')}catch(e){}
-  const {c,W,H,st}=cardBase(canvas),a=CARD.a;
-  c.fillStyle=st.acc;c.font='700 46px "Reem Kufi",serif';c.fillText('سورة '+SURAHS[a.s-1],W/2,200);
-  const top=250,bottom=H-210,maxW=W-190,txt=a.text+' ﴿'+ar(a.i)+'﴾';let fs=74,lines=[];
-  for(;fs>=26;fs-=2){c.font=`400 ${fs}px "Amiri Quran",serif`;lines=wrapLines(c,txt,maxW);if(lines.length*fs*1.95<=bottom-top)break}
+  const canvas=$('cardC');try{await document.fonts.load('60px "Amiri Quran"');await document.fonts.load('700 40px "Reem Kufi"');await document.fonts.load('600 30px "Cairo"');await document.fonts.load('700 34px Cairo')}catch(e){}
+  const logo=await loadCardLogo();
+  const {c,W,H,st}=cardBase(canvas),a=CARD.a,story=!!CARD.story;
+  const lg=story?184:(CARD.tall?152:132),lx=W/2,ly=story?196:(CARD.tall?176:156);
+  if(logo){
+    c.save();c.beginPath();c.arc(lx,ly,lg/2,0,7);c.strokeStyle=st.acc;c.lineWidth=6;c.stroke();
+    c.beginPath();c.arc(lx,ly,lg/2-9,0,7);c.clip();c.drawImage(logo,lx-lg/2+9,ly-lg/2+9,lg-18,lg-18);c.restore();
+  }else{c.fillStyle=st.acc;cardStar(c,lx,ly,lg*0.42);c.fill()}
+  let y=ly+lg/2+(story?84:66);
+  c.fillStyle=st.acc;c.font='700 46px "Reem Kufi",serif';c.fillText('سورة '+SURAHS[a.s-1],W/2,y);
+  y+=30;
+  const taf=String(a.taf||'').trim();
+  const footTop=H-(story?200:172);
+  const tafH=taf?(story?540:(CARD.tall?400:300)):0;
+  const tafTop=footTop-tafH-(taf?28:0);
+  const top=y+40,bottom=taf?tafTop-22:footTop-46,maxW=W-190;
+  const txt=a.text+' ﴿'+ar(a.i)+'﴾';let fs=story?80:74,lines=[];
+  for(;fs>=24;fs-=2){c.font=`400 ${fs}px "Amiri Quran",serif`;lines=wrapLines(c,txt,maxW);if(lines.length*fs*1.95<=bottom-top)break}
   c.fillStyle=st.ink;c.font=`400 ${fs}px "Amiri Quran",serif`;
   const th=lines.length*fs*1.95,y0=top+((bottom-top)-th)/2+fs*1.4;lines.forEach((l,i)=>c.fillText(l,W/2,y0+i*fs*1.95));
-  c.fillStyle=st.sub;c.font='600 34px Cairo,sans-serif';c.fillText('سورة '+SURAHS[a.s-1]+' • آية '+ar(a.i),W/2,H-135);
-  c.fillStyle=st.acc;c.font='700 30px "Reem Kufi",serif';c.fillText('المصحف المعلّم',W/2,H-85);
+  if(taf){
+    const bx=88,bw=W-176;
+    c.save();c.fillStyle='rgba(255,255,255,.10)';c.strokeStyle=st.acc;c.lineWidth=2;roundRect(c,bx,tafTop,bw,tafH,26);c.fill();c.stroke();c.restore();
+    c.fillStyle=st.acc;c.font='700 30px "Reem Kufi",serif';c.fillText('التفسير الميسر',W/2,tafTop+50);
+    const avail=tafH-96,tw=bw-70;let tf=34,tl=[];
+    for(;tf>=19;tf-=2){c.font=`600 ${tf}px Cairo,sans-serif`;tl=wrapLines(c,taf,tw);if(tl.length*tf*1.7<=avail)break}
+    while(tl.length>2&&tl.length*tf*1.7>avail){tl=tl.slice(0,-1)}
+    if(tl.length&&wrapLines(c,taf,tw).length>tl.length)tl[tl.length-1]=tl[tl.length-1].replace(/[،\s]+$/,'')+'…';
+    c.fillStyle=st.sub;c.font=`600 ${tf}px Cairo,sans-serif`;
+    const ty=tafTop+96+tf;tl.forEach((l,i)=>c.fillText(l,W/2,ty+i*tf*1.7));
+  }
+  c.fillStyle=st.sub;c.font='600 34px Cairo,sans-serif';c.fillText('سورة '+SURAHS[a.s-1]+' • آية '+ar(a.i),W/2,H-138);
+  c.fillStyle=st.acc;c.font='700 30px "Reem Kufi",serif';c.fillText('المصحف المعلّم',W/2,H-88);
 }
 async function drawStatCard(){
   const canvas=$('cardC');try{await document.fonts.load('700 40px "Reem Kufi"');await document.fonts.load('800 80px "Cairo"')}catch(e){}
   const {c,W,H,st}=cardBase(canvas),s=CARD.stats;
   c.fillStyle=st.acc;c.font='700 56px "Reem Kufi",serif';c.fillText('إنجازاتي مع القرآن',W/2,210);
   const items=[['🔥',s.streak,'يوم متتالٍ'],['📖',s.pages,'صفحة مقروءة'],['🎙',s.ayahs,'آية مُسمَّعة'],['🕌',s.surahs,'سورة مكتملة']];
-  const y0=CARD.tall?330:300,gap=CARD.tall?250:200;
+  const y0=CARD.story?420:(CARD.tall?330:300),gap=CARD.story?330:(CARD.tall?250:200);
   items.forEach((it,i)=>{const y=y0+i*gap;c.font='70px sans-serif';c.fillStyle=st.ink;c.fillText(it[0],W/2-250,y+20);
     c.font='800 96px Cairo,sans-serif';c.fillStyle=st.ink;c.fillText(ar(it[1]),W/2+20,y+30);c.font='600 34px Cairo,sans-serif';c.fillStyle=st.sub;c.fillText(it[2],W/2+20,y+84)});
   c.fillStyle=st.sub;c.font='600 32px Cairo,sans-serif';c.fillText(new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'}),W/2,H-135);
@@ -1609,12 +1650,17 @@ async function drawStatCard(){
 const cardDraw=()=>CARD.mode==='stats'?drawStatCard():drawAyahCard();
 function cardUI(){
   $('cardSty').innerHTML=Object.entries(CARD_STYLES).map(([k,v])=>`<button data-k="${k}" style="${CARD.style===k?'border-color:var(--gold2);':''}">${v.n}</button>`).join('');
-  $('cardSz').textContent='الحجم: '+(CARD.tall?'طولي':'مربع');
+  $('cardSz').textContent='الحجم: '+(CARD.story?'ستوري ٩:١٦':(CARD.tall?'طولي':'مربع'));
 }
 function openCard(a){Object.assign(CARD,{a,mode:'ayah'});closeAll();cardUI();$('cardM').classList.add('show');cardDraw()}
 $('cardSty').onclick=e=>{const b=e.target.closest('button');if(!b)return;CARD.style=b.dataset.k;cardUI();cardDraw()};
-$('cardSz').onclick=()=>{CARD.tall=!CARD.tall;cardUI();cardDraw()};
+$('cardSz').onclick=()=>{const m=CARD.story?'square':(CARD.tall?'story':'tall');CARD.story=(m==='story');CARD.tall=(m==='tall');cardUI();cardDraw()};
 $('cardSave').onclick=async()=>{await cardDraw();const r=await WMCert.save($('cardC'),CARD.mode==='stats'?'إنجازاتي':'آية_'+CARD.a.s+'_'+CARD.a.i);if(r==='download')toast('تم تنزيل الصورة')};
+$('cardStory').onclick=async()=>{CARD.story=true;CARD.tall=true;cardUI();await cardDraw();
+  try{const r=await WMCert.save($('cardC'),'ستوري_آية_'+(CARD.a?CARD.a.s:0)+'_'+(CARD.a?CARD.a.i:0));
+    if(r==='download')toast('تم تنزيل صورة الستوري — ارفعها من واتساب كستوري');
+  }catch(e){toast('تعذّر حفظ الصورة')}};
+function openCardStory(a){Object.assign(CARD,{a,mode:'ayah',story:true,tall:true});closeAll();cardUI();$('cardM').classList.add('show');cardDraw()}
 $('aImg').onclick=()=>openCard(cur());
 
 /* ---------- التمييز والملاحظات والمفضلة ---------- */
@@ -1668,7 +1714,8 @@ async function openDay(){
    <div style="font-size:13px;color:var(--mut)">سورة ${SURAHS[a.s-1]} — آية ${ar(a.i)}</div>
    ${a.taf?`<div class="tafsir" style="display:block;text-align:right;margin-top:10px">${a.taf}</div>`:''}
    <div style="margin-top:10px"><button class="btn g" onclick="$('dayM').classList.remove('show');srJump(${a.s},${a.i})">اقرأ في المصحف</button>
-   <button class="btn" onclick="$('dayM').classList.remove('show');openCard({s:DAYA.s,i:DAYA.i,text:DAYA.text})">🖼 صورة للمشاركة</button>
+   <button class="btn" onclick="$('dayM').classList.remove('show');openCard({s:DAYA.s,i:DAYA.i,text:DAYA.text,taf:DAYA.taf})">🖼 صورة للمشاركة</button>
+   <button class="btn" onclick="$('dayM').classList.remove('show');openCardStory({s:DAYA.s,i:DAYA.i,text:DAYA.text,taf:DAYA.taf})">📲 ستوري واتساب</button>
    <button class="btn o" onclick="$('dayM').classList.remove('show')">إغلاق</button></div>`;
 }
 $('dayBtn').onclick=openDay;
