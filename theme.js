@@ -36,3 +36,23 @@
   window.WMTheme = { ACCENTS: A, cur, set, apply, leader };
   apply();
 })();
+
+/* mq-fit-guard: إعادة حساب حجم خط صفحة المصحف بعد تحميل الخطوط + سقف بحسب عرض الشاشة */
+(function () {
+  function clamp() {
+    try {
+      if (!document.body || !document.body.classList.contains('fit')) return;
+      var r = document.documentElement;
+      var fs = parseFloat(getComputedStyle(r).getPropertyValue('--fs')) || 0;
+      var mx = Math.round(window.innerWidth / 10.5);
+      if (mx > 0 && fs > mx) r.style.setProperty('--fs', mx + 'px');
+    } catch (e) {}
+  }
+  function refit() { try { window.dispatchEvent(new Event('resize')); } catch (e) {} clamp(); }
+  [150, 600, 1600, 3000].forEach(function (ms) { setTimeout(refit, ms); });
+  try {
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { setTimeout(refit, 80); setTimeout(refit, 500); });
+    }
+  } catch (e) {}
+})();
