@@ -165,8 +165,12 @@
     ctx.fillText('تاريخ الإصدار', W - 190, 1040);
     ctx.fillStyle = GREEN; ctx.font = '700 38px "Cairo",sans-serif';
     ctx.fillText(date, W - 190, 1090);
-    ctx.fillStyle = '#8a8f98'; ctx.font = '400 26px "Cairo",sans-serif';
-    ctx.fillText('رقم الشهادة: ' + (opts.serial || ''), W - 190, 1140);
+    ctx.fillStyle = GREEN; ctx.font = '700 28px "Cairo",sans-serif';
+    ctx.fillText('رقم الشهادة: ' + (opts.serial || ''), W - 190, 1138);
+    if (window.WMCertRegistry && opts.serial) {
+      ctx.textAlign = 'left';
+      window.WMCertRegistry.drawBarcode(ctx, W - 520, 1150, 330, 44, opts.serial);
+    }
 
     ctx.textAlign = 'left'; ctx.fillStyle = '#3b3b3b'; ctx.font = '400 32px "Cairo",sans-serif';
     ctx.fillText('إشراف وتطوير', 190, 1040);
@@ -406,7 +410,11 @@
       }
     }
     ctx.textAlign = 'right'; ctx.fillStyle = GREEN; ctx.font = '700 30px "Cairo",sans-serif';
-    ctx.fillText('كود: ' + (opts.code || ''), W - 190, 1108);
+    ctx.fillText('كود: ' + (opts.code || ''), W - 190, 1100);
+    if (window.WMCertRegistry && opts.code) {
+      ctx.textAlign = 'left';
+      window.WMCertRegistry.drawBarcode(ctx, W - 520, 1114, 330, 46, opts.code);
+    }
 
     ctx.textAlign = 'center'; ctx.fillStyle = '#8a8f98'; ctx.font = '400 21px "Cairo",sans-serif';
     ctx.fillText('إجازة إلكترونية تصدرها المنصة من سجل التطبيق، ولا تغني عن إجازة الشيخ المقرئ.', W / 2, 1180);
