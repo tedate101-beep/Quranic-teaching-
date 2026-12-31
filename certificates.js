@@ -260,6 +260,14 @@
     renderScope();
     $('issueBtn').onclick = issue;
     $('saveBtn').onclick = saveCert;
+    $('pdfBtn').onclick = async () => {
+      if (!lastCanvas) return;
+      const name = ($('stName').value || 'شهادة').trim();
+      const r = await WMCert.savePDF(lastCanvas, 'شهادة_' + name);
+      if (r === 'download') msg('تم تنزيل PDF بجودة الطباعة', true);
+      else if (r === 'share') msg('تمت مشاركة PDF', true);
+      else if (r === 'fail') msg('تعذّر إنشاء PDF على هذا المتصفح؛ استخدم زر PNG.');
+    };
     $('copyBtn').onclick = async () => {
       if (!issuedCode) return;
       const url = R().verifyUrl(issuedCode);

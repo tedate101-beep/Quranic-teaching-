@@ -1,6 +1,7 @@
 /* certificate.js — شهادة فاخرة + حفظ/مشاركة موثوقة على الموبايل و WebView */
 (function () {
-  const W = 1800, H = 1272; // A4 أفقي بدقة عالية
+  const W = 1800, H = 1272; // A4 أفقي (وحدات منطقية)
+  const SCALE = 2;           // مقياس الجودة: الرسم النهائي 3600×2544 (A4 أفقي ~300DPI)
   const GOLD = '#b8923a', GOLD2 = '#e6c76a', GREEN = '#0f281e', GREEN2 = '#1b4332';
 
   async function loadFonts() {
@@ -86,8 +87,10 @@
     try { if (window.WMCertRegistry && WMCertRegistry.loadLogo) await WMCertRegistry.loadLogo(); } catch (e) {}
     if (opts.variant === 'champion') return drawChampion(opts);
     const c = opts.canvas;
-    c.width = W; c.height = H;
+    c.width = W * SCALE; c.height = H * SCALE;
     const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(SCALE, SCALE);
     ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
 
     // خلفية
@@ -203,8 +206,11 @@
     ctx.restore();
   }
   async function drawChampion(opts) {
-    const c = opts.canvas; c.width = W; c.height = H;
-    const ctx = c.getContext('2d'); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    const c = opts.canvas; c.width = W * SCALE; c.height = H * SCALE;
+    const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(SCALE, SCALE);
+    ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#07100b'); bg.addColorStop(.5, '#13261c'); bg.addColorStop(1, '#07100b');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
@@ -345,8 +351,10 @@
   async function drawIjazah(opts) {
     await loadFonts();
     try { if (window.WMCertRegistry && WMCertRegistry.loadLogo) await WMCertRegistry.loadLogo(); } catch (e) {}
-    const c = opts.canvas; c.width = W; c.height = H;
+    const c = opts.canvas; c.width = W * SCALE; c.height = H * SCALE;
     const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(SCALE, SCALE);
     ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
 
     const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -424,5 +432,61 @@
     return c;
   }
 
-  window.WMCert = { draw, drawIjazah, save, serial, wrapLines };
+
+  /* تصدير PDF بسيط (A4 أفقي) بدون مكتبات خارجية — الصورة JPEG عالية الجودة داخل PDF */
+  async function savePDF(canvas, fileName) {
+    fileName = (fileName || 'شهادة').replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
+    const jpeg = canvas.toDataURL('image/jpeg', 0.96).split(',')[1];
+    const bin = atob(jpeg);
+    const imgLen = bin.length;
+    const pageW = 841.89, pageH = 595.28; // A4 أفقي بالنقاط
+    const head = '%PDF-1.4\n';
+    const objs = [];
+    objs.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    objs.push('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+    objs.push('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+    const imgHead = '4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + imgLen + ' >>\nstream\n';
+    const imgTail = '\nendstream\nendobj\n';
+    const content = 'q ' + pageW + ' 0 0 ' + pageH + ' 0 0 cm /Im0 Do Q';
+    objs.push('5 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n');
+
+    // حساب الإزاحات
+    let offset = head.length;
+    const parts = [];
+    const offsets = [];
+    // obj1..3
+    offsets.push(offset); parts.push(objs[0]); offset += objs[0].length;
+    offsets.push(offset); parts.push(objs[1]); offset += objs[1].length;
+    offsets.push(offset); parts.push(objs[2]); offset += objs[2].length;
+    // obj4 (image, binary)
+    offsets.push(offset); offset += imgHead.length + imgLen + imgTail.length;
+    // obj5
+    offsets.push(offset); parts.push(objs[4]); offset += objs[4].length;
+    const xrefPos = offset;
+    let xref = 'xref\n0 6\n0000000000 65535 f \n';
+    offsets.forEach(o => { xref += ('0000000000' + o).slice(-10) + ' 00000 n \n'; });
+    const trailer = 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF';
+
+    const enc = s2 => { const a = new Uint8Array(s2.length); for (let i = 0; i < s2.length; i++) a[i] = s2.charCodeAt(i) & 0xff; return a; };
+    const chunks = [enc(head), enc(parts[0]), enc(parts[1]), enc(parts[2]), enc(imgHead), enc(bin), enc(imgTail), enc(parts[3]), enc(xref)];
+    const blob = new Blob(chunks, { type: 'application/pdf' });
+    try {
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'شهادتي PDF' });
+        return 'share';
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
+      return 'download';
+    } catch (e) { return 'fail'; }
+  }
+
+  window.WMCert = { draw, drawIjazah, save, savePDF, serial, wrapLines, SCALE };
 })();
