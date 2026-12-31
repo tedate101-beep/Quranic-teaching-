@@ -469,7 +469,7 @@
     const trailer = 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF';
 
     const enc = s2 => { const a = new Uint8Array(s2.length); for (let i = 0; i < s2.length; i++) a[i] = s2.charCodeAt(i) & 0xff; return a; };
-    const chunks = [enc(head), enc(parts[0]), enc(parts[1]), enc(parts[2]), enc(imgHead), enc(bin), enc(imgTail), enc(parts[3]), enc(xref)];
+    const chunks = [enc(head), enc(parts[0]), enc(parts[1]), enc(parts[2]), enc(imgHead), enc(bin), enc(imgTail), enc(parts[3]), enc(xref), enc(trailer)];
     const blob = new Blob(chunks, { type: 'application/pdf' });
     try {
       const file = new File([blob], fileName, { type: 'application/pdf' });
